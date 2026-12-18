@@ -83,7 +83,7 @@ public static class PlayModeSmoke7
         {
             Vector3 toCam = mainCam.transform.position - (player.transform.position + Vector3.up * 1.4f);
             var actives = Object.FindObjectsByType<EnemyAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-            Debug.Log($"[Smoke7] after intro: introState={intro.State} (Done) introCamEnabled={GameObject.Find("IntroCamera").GetComponent<Camera>().enabled} (False) mainCamEnabled={mainCam.enabled} camDist={toCam.magnitude:0.00} (expect 8.0) centerMsg={hud.CenterMessageActive} (False) activeEnemies={actives.Length} (expect 3)");
+            Debug.Log($"[Smoke7] after intro: introState={intro.State} (Done) introCamEnabled={GameObject.Find("IntroCamera").GetComponent<Camera>().enabled} (False) mainCamEnabled={mainCam.enabled} camDist={toCam.magnitude:0.00} (expect 10.0) centerMsg={hud.CenterMessageActive} (False) activeEnemies={actives.Length} (expect 3)");
             foreach (var e in actives) e.enabled = false; // 停用敵人避免干擾 HUD 測試
             stage = 3; stageTime = now;
         }

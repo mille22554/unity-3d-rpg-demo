@@ -109,6 +109,9 @@ public static class HudSetup
         var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TmpFontPath);
         if (font == null) Debug.LogError("[HudSetup] 找不到 TMP 字型 " + TmpFontPath);
 
+        // 純白方形 sprite：Image Filled（血條 fillAmount / 技能冷卻 Radial360）需要非 null sprite 才會套用 fill
+        _whiteSprite = EnsureWhiteSprite();
+
         var panelDark = new Color(0.05f, 0.07f, 0.10f, 0.82f);
         var borderCol = new Color(0.92f, 0.94f, 0.96f, 0.95f);
 
@@ -237,7 +240,37 @@ public static class HudSetup
     }
 
     // --- UI 小工具 ---
-    static Sprite BuiltinSprite => AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+    static Sprite _whiteSprite;
+
+    // 建立/載入 Assets/Art/UI_White.png（8x8 白色、Sprite 匯入）供所有 Image 使用（矩形外觀 + 可用 Filled）
+    static Sprite EnsureWhiteSprite()
+    {
+        Directory.CreateDirectory("Assets/Art");
+        string path = "Assets/Art/UI_White.png";
+        if (!File.Exists(path))
+        {
+            var tex = new Texture2D(8, 8, TextureFormat.RGBA32, false);
+            var px = new Color32[64];
+            for (int i = 0; i < px.Length; i++) px[i] = new Color32(255, 255, 255, 255);
+            tex.SetPixels32(px);
+            tex.Apply();
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+        }
+        var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (importer != null && (importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single))
+        {
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.mipmapEnabled = false;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.SaveAndReimport();
+        }
+        var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        if (sprite == null) Debug.LogError("[HudSetup] 無法載入 UI_White sprite");
+        return sprite;
+    }
 
     static RectTransform CreateRect(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 anchoredPos, Vector2 size)
     {
@@ -271,7 +304,8 @@ public static class HudSetup
     static Image AddImage(RectTransform rt, Color color)
     {
         var img = rt.gameObject.AddComponent<Image>();
-        img.sprite = null; // 純色矩形（不用圓角 UISprite）
+        img.sprite = _whiteSprite != null ? _whiteSprite : EnsureWhiteSprite(); // 白色方形 sprite（矩形外觀，且 Filled 可生效）
+        img.type = Image.Type.Simple;
         img.color = color;
         img.raycastTarget = false;
         return img;

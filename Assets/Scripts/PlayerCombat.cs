@@ -282,9 +282,8 @@ public class PlayerCombat : MonoBehaviour
         if (health == null || !health.IsAlive) return;
         if (controller.InputLocked || controller.IsDodging) return;
         if (isSkilling || skillCooldownTimer > 0f) return;
-        // 受擊中不可施放（不只檢查 Animator 狀態名稱，避免同幀觸發 Hit 的時序漏洞）
+        // 受擊中（hitStun 期間）不可施放；不使用 Animator 狀態名稱判定（避免動畫狀態時序誤擋）
         if (controller.IsHitStunned) return;
-        if (animator != null && animator.GetCurrentAnimatorStateInfo(0).IsName("Hit")) return;
         // 連擊判定幀之前不可施放；判定幀之後可施放並取消後搖
         if (isAttacking && !hitApplied) return;
         StartSkill();

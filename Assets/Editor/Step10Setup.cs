@@ -14,22 +14,33 @@ public static class Step10Setup
     {
         var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
-        // --- 相機：半徑 8、FOV 50、Deoccluder ---
+        // --- 相機：半徑 10、FOV 55、預設俯角 25°、Deoccluder（牆邊不拉過近）---
         var rig = GameObject.Find("CameraRig");
         var orbital = rig.GetComponent<CinemachineOrbitalFollow>();
-        orbital.Radius = 8f;
+        orbital.Radius = 10f;
+        orbital.VerticalAxis.Value = 25f;
         var vcam = rig.GetComponent<CinemachineCamera>();
-        vcam.Lens.FieldOfView = 50f;
+        vcam.Lens.FieldOfView = 55f;
 
         var deoccluder = rig.GetComponent<CinemachineDeoccluder>();
         if (deoccluder == null) deoccluder = rig.AddComponent<CinemachineDeoccluder>();
         deoccluder.CollideAgainst = 1 << 0; // Default（牆、柱、地板）
-        deoccluder.MinimumDistanceFromTarget = 0.4f;
+        deoccluder.MinimumDistanceFromTarget = 0.35f;
         deoccluder.AvoidObstacles.Enabled = true;
-        deoccluder.AvoidObstacles.CameraRadius = 0.35f;
-        deoccluder.AvoidObstacles.SmoothingTime = 0.2f;
-        deoccluder.AvoidObstacles.Damping = 0.3f;
-        deoccluder.AvoidObstacles.DampingWhenOccluded = 0.1f;
+        deoccluder.AvoidObstacles.CameraRadius = 0.2f;
+        deoccluder.AvoidObstacles.SmoothingTime = 0.25f;
+        deoccluder.AvoidObstacles.Damping = 0.45f;
+        deoccluder.AvoidObstacles.DampingWhenOccluded = 0.2f;
+
+        // --- 出生點內移到 (0,0,-4)：半徑 10m 時背後仍有 2m 以上空間（南牆內面 z=-16）---
+        var startGo = GameObject.Find("Arena/SpawnPoints/PlayerStart");
+        if (startGo != null) startGo.transform.position = new Vector3(0f, 0f, -4f);
+        var playerGo = GameObject.Find("Player");
+        if (playerGo != null)
+        {
+            playerGo.transform.position = new Vector3(0f, 0f, -4f);
+            playerGo.transform.rotation = Quaternion.identity;
+        }
 
         // --- 天空／霧色 ---
         var mainCam = GameObject.Find("Main Camera").GetComponent<Camera>();

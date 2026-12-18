@@ -161,7 +161,7 @@ public static class ArenaSceneBuilder
         }
         var playerStart = new GameObject("PlayerStart");
         playerStart.transform.SetParent(points.transform, false);
-        playerStart.transform.position = new Vector3(0f, 0f, -8f);
+        playerStart.transform.position = new Vector3(0f, 0f, -4f);
         playerStart.transform.rotation = Quaternion.identity;
     }
 

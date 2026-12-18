@@ -23,7 +23,7 @@ A compact third-person action RPG demo built with **Unity 6 (6000.0.58f2) + URP*
 | 按鍵 | 動作 |
 |---|---|
 | `W` `A` `S` `D` | 相機相對移動（5.5 m/s，平滑轉向） |
-| 滑鼠移動 | 軌道相機（距離 8 m、FOV 50、俯仰 -20°～60°；Cinemachine Deoccluder 避免牆柱遮擋鏡頭） |
+| 滑鼠移動 | 軌道相機（距離 10 m、FOV 55、預設俯角 25°、俯仰 -20°～60°；Cinemachine Deoccluder 避免牆柱遮擋鏡頭） |
 | 滑鼠左鍵 | 三連擊（傷害 10 / 12 / 18，第三段擊退 4 m/s・0.2s；輸入緩衝 0.25s；判定幀後可用閃避或技能取消後搖） |
 | `Shift` / `Space` | 閃避（12 m/s・0.35s・全程無敵幀・結束後冷卻 0.8s；判定幀前不可用於取消攻擊） |
 | `Q` | 旋風斬（施放後 0.25s 單次結算；半徑 3m・傷害 25・擊退 6 m/s・0.25s；鎖移動 0.8s；冷卻 6s；粒子環 + 鏡頭震動） |
@@ -43,7 +43,7 @@ A compact third-person action RPG demo built with **Unity 6 (6000.0.58f2) + URP*
 - **輸入緩衝與連擊**：按鍵先記錄時間戳，上一段結束前 ≤0.25s 內按鍵自動接段；結束後 0.15s 寬限內未接續則索引歸零；每段攻擊以程式推 CharacterController 小踏步 0.3m。
 - **軟性索敵**：每段攻擊起手在 3m、前方 60° 扇形內找最近存活敵人面向它；否則面向輸入方向或維持原朝向。
 - **閃避取消 / 無敵幀**：`PlayerController.IsDodgeReady` 在 `MovementLocked` 時僅於 `PlayerCombat.CanDodgeCancel`（判定幀之後）放行；閃避全程 `Health.Invulnerable=true`，敵人攻擊命中時 `TakeDamage` 會回傳 false。
-- **Cinemachine 3.x**：`CinemachineCamera` + `CinemachineOrbitalFollow`（Sphere，半徑 8，垂直 -20°～60°，FOV 50）+ `CinemachineRotationComposer` + `CinemachineDeoccluder`（避開牆、柱與地板）；`ThirdPersonCamera` 直接改寫軌道軸（水平軸 wrap 到 ±180°）。技能鏡頭震動用 `CinemachineImpulseSource`（Uniform/Recoil）＋ `CinemachineImpulseListener`。
+- **Cinemachine 3.x**：`CinemachineCamera` + `CinemachineOrbitalFollow`（Sphere，半徑 10，垂直 -20°～60°，預設俯角 25°，FOV 55）+ `CinemachineRotationComposer` + `CinemachineDeoccluder`（AvoidObstacles 開啟、CameraRadius 0.2、Damping 0.45／0.2；牆、柱與地板會將鏡頭拉近避免遮擋）；`ThirdPersonCamera` 直接改寫軌道軸（水平軸 wrap 到 ±180°）。技能鏡頭震動用 `CinemachineImpulseSource`（Uniform/Recoil）＋ `CinemachineImpulseListener`。
 - **受擊閃白（MPB）**：`HitFlash` 用 `MaterialPropertyBlock` 設 `_EmissionColor`（不複製材質）；0.08s 白色閃白覆蓋 Windup 脈動，結束還原基底（脈動或黑色），不殘留；玩家與敵人共用。
 - **NonAlloc 查詢**：命中/技能/軟性索敵/敵人攻擊/分離推開全部用 `Physics.OverlapSphereNonAlloc` + 預配置 buffer / 集合重用；HUD 冷卻秒數字串預先配置；HUD 只在數值變動時更新文字。
 - **流程與游標**：`GameManager` 管理 `Intro → Playing → Victory / Defeat`、暫停（Esc/P，`Time.timeScale=0`、解鎖游標、Resume/Restart 按鈕）、游標鎖定、擊殺計數、R / 按鈕重開（`SceneManager.LoadScene`；全專案無 `DontDestroyOnLoad`）。畫面使用淺藍灰天空與同色霧效；HUD 為矩形框線風格（白邊框＋深底、TMP 描邊）確保亮背景可讀；玩家右手（`handslot.r`）掛 `sword_1handed`、敵人右手掛 `axe_2handed`，隨骨架動畫跟隨。

@@ -118,16 +118,16 @@ public static class PlayerSceneBuilder
         var vcam = rig.AddComponent<CinemachineCamera>();
         vcam.Follow = camTarget.transform;
         vcam.LookAt = camTarget.transform;
-        vcam.Lens.FieldOfView = 50f;
+        vcam.Lens.FieldOfView = 55f;
         vcam.Lens.NearClipPlane = 0.1f;
         vcam.Lens.FarClipPlane = 120f;
 
         var orbital = rig.AddComponent<CinemachineOrbitalFollow>();
         orbital.OrbitStyle = CinemachineOrbitalFollow.OrbitStyles.Sphere;
-        orbital.Radius = 8f;
+        orbital.Radius = 10f;
         orbital.HorizontalAxis.Value = 0f;
         orbital.HorizontalAxis.Recentering.Enabled = false;
-        orbital.VerticalAxis.Value = 20f;
+        orbital.VerticalAxis.Value = 25f;
         orbital.VerticalAxis.Range = new Vector2(-20f, 60f);
         orbital.VerticalAxis.Wrap = false;
         orbital.VerticalAxis.Recentering.Enabled = false;
@@ -138,12 +138,12 @@ public static class PlayerSceneBuilder
 
         var deoccluder = rig.AddComponent<CinemachineDeoccluder>();
         deoccluder.CollideAgainst = 1 << 0;
-        deoccluder.MinimumDistanceFromTarget = 0.4f;
+        deoccluder.MinimumDistanceFromTarget = 0.35f;
         deoccluder.AvoidObstacles.Enabled = true;
-        deoccluder.AvoidObstacles.CameraRadius = 0.35f;
-        deoccluder.AvoidObstacles.SmoothingTime = 0.2f;
-        deoccluder.AvoidObstacles.Damping = 0.3f;
-        deoccluder.AvoidObstacles.DampingWhenOccluded = 0.1f;
+        deoccluder.AvoidObstacles.CameraRadius = 0.2f;
+        deoccluder.AvoidObstacles.SmoothingTime = 0.25f;
+        deoccluder.AvoidObstacles.Damping = 0.45f;
+        deoccluder.AvoidObstacles.DampingWhenOccluded = 0.2f;
 
         var cameraCtl = rig.AddComponent<ThirdPersonCamera>();
         SetField(cameraCtl, "orbital", orbital);
