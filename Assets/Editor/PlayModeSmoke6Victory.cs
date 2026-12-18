@@ -51,6 +51,7 @@ public static class PlayModeSmoke6Victory
             controller = player.GetComponent<PlayerController>();
             gameManager = Object.FindFirstObjectByType<GameManager>();
             spawner = Object.FindFirstObjectByType<EnemySpawner>();
+            player.GetComponent<GameInput>().editorAnyKeyPressed = true; // 跳過開場鏡頭
         }
         else if (stage == 1 && now - startTime > 1.0)
         {

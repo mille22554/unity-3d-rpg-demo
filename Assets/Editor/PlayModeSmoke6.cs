@@ -69,6 +69,7 @@ public static class PlayModeSmoke6
             playerHealth = player.GetComponent<Health>();
             gameManager = Object.FindFirstObjectByType<GameManager>();
             spawner = Object.FindFirstObjectByType<EnemySpawner>();
+            if (gameInput != null) gameInput.editorAnyKeyPressed = true; // 跳過開場鏡頭
             Debug.Log($"[Smoke6] refs: gm={gameManager != null} spawner={spawner != null} player={player.transform.position}");
         }
         else if (stage == 1 && now - stageTime > 1.0)

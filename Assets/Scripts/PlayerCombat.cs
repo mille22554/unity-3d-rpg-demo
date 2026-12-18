@@ -63,6 +63,7 @@ public class PlayerCombat : MonoBehaviour
     public int ComboIndex => comboIndex;
     public bool IsSkilling => isSkilling;
     public float SkillCooldownRemaining => skillCooldownTimer;
+    public float SkillCooldownTotal => skillCooldown;
     public bool IsSkillReady => skillCooldownTimer <= 0f;
     // 揮擊判定幀之後才允許用閃避／技能取消後搖
     public bool CanDodgeCancel => isAttacking && hitApplied;

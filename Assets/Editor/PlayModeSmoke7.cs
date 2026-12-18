@@ -1,0 +1,177 @@
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+// 步驟 7 煙霧測試：開場鏡頭與跳過、HUD 數值同步（血量/技能冷卻/擊殺）、游標鎖定解鎖、Defeat/Victory 畫面、R 與按鈕重開後狀態重置
+public static class PlayModeSmoke7
+{
+    const string ArmedKey = "smoke.step7.armed";
+    static int stage;
+    static double stageTime, skipT, tQ, skipT2;
+    static GameObject player;
+    static GameInput gameInput;
+    static PlayerController controller;
+    static PlayerCombat combat;
+    static Health health;
+    static GameManager gm;
+    static HUD hud;
+    static IntroCamera intro;
+    static Camera mainCam;
+    static Unity.Cinemachine.CinemachineBrain brain;
+    static GameObject gmObj;
+
+    [InitializeOnLoadMethod]
+    static void Init()
+    {
+        if (SessionState.GetBool(ArmedKey, false))
+        {
+            stage = 0;
+            EditorApplication.update += Tick;
+        }
+    }
+
+    public static void RunStep7Smoke()
+    {
+        SessionState.SetBool(ArmedKey, true);
+        EditorSceneManager.OpenScene("Assets/Scenes/Arena.unity", OpenSceneMode.Single);
+        EditorApplication.update += Tick;
+        EditorApplication.EnterPlaymode();
+    }
+
+    static void Acquire()
+    {
+        player = GameObject.Find("Player");
+        gameInput = player.GetComponent<GameInput>();
+        controller = player.GetComponent<PlayerController>();
+        combat = player.GetComponent<PlayerCombat>();
+        health = player.GetComponent<Health>();
+        gmObj = GameObject.Find("GameManager");
+        gm = gmObj.GetComponent<GameManager>();
+        hud = GameObject.Find("HUD").GetComponent<HUD>();
+        intro = GameObject.Find("IntroCamera").GetComponent<IntroCamera>();
+        mainCam = GameObject.Find("Main Camera").GetComponent<Camera>();
+        brain = mainCam.GetComponent<Unity.Cinemachine.CinemachineBrain>();
+    }
+
+    static void Tick()
+    {
+        if (!EditorApplication.isPlaying) return;
+        double now = EditorApplication.timeSinceStartup;
+
+        if (stage == 0)
+        {
+            Acquire();
+            Debug.Log($"[Smoke7] initial: phase={gm.Phase} (expect Intro) inputLocked={controller.InputLocked} (True) centerMsg={hud.CenterMessageActive} (True) introState={intro.State} mainCamEnabled={mainCam.enabled} (False) introCamEnabled={GameObject.Find("IntroCamera").GetComponent<Camera>().enabled} (True) cursorLocked={gm.CursorLocked} (False)");
+            gameInput.editorAnyKeyPressed = true; // 任意鍵跳過開場
+            skipT = now;
+            stage = 1;
+        }
+        else if (stage == 1 && now - skipT > 0.15)
+        {
+            Debug.Log($"[Smoke7] skipped +0.15s: phase={gm.Phase} (Playing) inputLocked={controller.InputLocked} (False) cursorLocked={gm.CursorLocked} (True) introState={intro.State} (Blending) mainCamEnabled={mainCam.enabled} brainEnabled={brain.enabled}");
+            stage = 2;
+        }
+        else if (stage == 2 && now - skipT > 1.15)
+        {
+            Vector3 toCam = mainCam.transform.position - (player.transform.position + Vector3.up * 1.4f);
+            var actives = Object.FindObjectsByType<EnemyAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            Debug.Log($"[Smoke7] after intro: introState={intro.State} (Done) introCamEnabled={GameObject.Find("IntroCamera").GetComponent<Camera>().enabled} (False) mainCamEnabled={mainCam.enabled} camDist={toCam.magnitude:0.00} (expect 6.0) centerMsg={hud.CenterMessageActive} (False) activeEnemies={actives.Length} (expect 3)");
+            foreach (var e in actives) e.enabled = false; // 停用敵人避免干擾 HUD 測試
+            stage = 3; stageTime = now;
+        }
+        else if (stage == 3 && now - stageTime > 0.1)
+        {
+            Debug.Log($"[Smoke7] HUD initial: hpFill={hud.HealthFillAmount:0.00} (1.00) hpText='{hud.HealthTextValue}' kills='{hud.KillsTextValue}' (Kills 0/8) skillFill={hud.SkillFillAmount:0.00} (0.00) skillText='{hud.SkillSecondsValue}'");
+            gameInput.editorSkillPressed = true;
+            tQ = now;
+            stage = 4;
+        }
+        else if (stage == 4 && now - tQ > 0.3)
+        {
+            Debug.Log($"[Smoke7] skill t+0.3: skilling={combat.IsSkilling} hpFill={hud.HealthFillAmount:0.00} hpText='{hud.HealthTextValue}' skillFill={hud.SkillFillAmount:0.00} (expect ~0.95) skillText='{hud.SkillSecondsValue}' (expect ~5.x)");
+            gm.AddKill();
+            stage = 5; stageTime = now;
+        }
+        else if (stage == 5 && now - stageTime > 0.1)
+        {
+            Debug.Log($"[Smoke7] after AddKill: kills='{hud.KillsTextValue}' (expect Kills 1/8) gm.Kills={gm.Kills}");
+            stage = 6;
+        }
+        else if (stage == 6 && now - tQ > 1.15)
+        {
+            Debug.Log($"[Smoke7] skill ended: skilling={combat.IsSkilling} (False) skillFill={hud.SkillFillAmount:0.00} (expect ~0.82) skillText='{hud.SkillSecondsValue}'");
+            health.TakeDamage(10f, Vector3.zero, 0f);
+            stage = 7; stageTime = now;
+        }
+        else if (stage == 7 && now - stageTime > 0.1)
+        {
+            Debug.Log($"[Smoke7] HUD after dmg10: hpFill={hud.HealthFillAmount:0.00} (0.90) hpText='{hud.HealthTextValue}' (90 / 100)");
+            gameInput.editorEscapePressed = true; // Esc 解鎖
+            stage = 8; stageTime = now;
+        }
+        else if (stage == 8 && now - stageTime > 0.08)
+        {
+            Debug.Log($"[Smoke7] Esc: cursorLocked={gm.CursorLocked} (expect False)");
+            gameInput.editorClickPressed = true; // 點擊畫面重新鎖定
+            stage = 9; stageTime = now;
+        }
+        else if (stage == 9 && now - stageTime > 0.08)
+        {
+            Debug.Log($"[Smoke7] Click: cursorLocked={gm.CursorLocked} (expect True)");
+            health.TakeDamage(1000f, Vector3.zero, 0f); // 觸發 Defeat
+            stage = 10; stageTime = now;
+        }
+        else if (stage == 10 && now - stageTime > 0.15)
+        {
+            Debug.Log($"[Smoke7] Defeat: phase={gm.Phase} inputLocked={controller.InputLocked} (True) cursorLocked={gm.CursorLocked} (False) endPanel={hud.EndPanelActive} (True) title='{hud.EndTitleValue}' (DEFEAT) restarthint={hud.EndPanelActive}");
+            gameInput.editorRestartPressed = true; // R 重開
+            stage = 11; stageTime = now;
+        }
+        else if (stage == 11 && now - stageTime > 0.9)
+        {
+            var oldGm = gm;
+            Acquire();
+            int activeEnemies = Object.FindObjectsByType<EnemyAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Length;
+            int pooled = Object.FindObjectsByType<EnemyAI>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length;
+            Debug.Log($"[Smoke7] after R restart: newScene={gm != oldGm} phase={gm.Phase} (Intro) inputLocked={controller.InputLocked} (True) kills={gm.Kills} (0) hp={health.CurrentHealth} (100) hpFill={hud.HealthFillAmount:0.00} hpText='{hud.HealthTextValue}' killsText='{hud.KillsTextValue}' skillFill={hud.SkillFillAmount:0.00} centerMsg={hud.CenterMessageActive} (True) activeEnemies={activeEnemies} (0) pooled={pooled} (3)");
+            gameInput.editorAnyKeyPressed = true; // 再次跳過開場
+            skipT2 = now;
+            stage = 12;
+        }
+        else if (stage == 12 && now - skipT2 > 0.9)
+        {
+            int alive = Object.FindObjectsByType<EnemyAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Count(e => e.IsAlive);
+            Debug.Log($"[Smoke7] 2nd session: phase={gm.Phase} (Playing) aliveEnemies={alive} (expect 3) kills={gm.Kills} (0)");
+            for (int i = 0; i < 8; i++) gm.AddKill();
+            stage = 13; stageTime = now;
+        }
+        else if (stage == 13 && now - stageTime > 0.15)
+        {
+            Debug.Log($"[Smoke7] Victory: phase={gm.Phase} inputLocked={controller.InputLocked} (True) cursorLocked={gm.CursorLocked} (False) endPanel={hud.EndPanelActive} (True) title='{hud.EndTitleValue}' (VICTORY) killsText='{hud.KillsTextValue}' (Kills 8/8)");
+            var oldGm = gm;
+            hud.RestartButton.onClick.Invoke(); // 按鈕重開
+            stage = 14; stageTime = now;
+        }
+        else if (stage == 14 && now - stageTime > 0.9)
+        {
+            var oldGm = gm;
+            Acquire();
+            Debug.Log($"[Smoke7] after Button restart: newScene={gm != oldGm} phase={gm.Phase} (Intro) kills={gm.Kills} (0) hp={health.CurrentHealth} (100) endPanel={hud.EndPanelActive} (False) centerMsg={hud.CenterMessageActive} (True)");
+            Finish();
+        }
+        else if (skipT > 0 && now - skipT > 30.0)
+        {
+            Debug.LogWarning("[Smoke7] timeout at stage " + stage);
+            Finish();
+        }
+    }
+
+    static void Finish()
+    {
+        SessionState.SetBool(ArmedKey, false);
+        EditorApplication.update -= Tick;
+        EditorApplication.ExitPlaymode();
+        EditorApplication.Exit(0);
+    }
+}

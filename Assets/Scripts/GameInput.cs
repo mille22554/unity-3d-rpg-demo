@@ -44,6 +44,10 @@ public class GameInput : MonoBehaviour
     [System.NonSerialized] public bool editorDodgePressed;
     [System.NonSerialized] public bool editorAttackPressed;
     [System.NonSerialized] public bool editorSkillPressed;
+    [System.NonSerialized] public bool editorAnyKeyPressed;
+    [System.NonSerialized] public bool editorEscapePressed;
+    [System.NonSerialized] public bool editorClickPressed;
+    [System.NonSerialized] public bool editorRestartPressed;
 #endif
 
     public Vector2 Move
@@ -74,6 +78,8 @@ public class GameInput : MonoBehaviour
 #if UNITY_EDITOR
             if (editorAttackPressed) { editorAttackPressed = false; return true; }
 #endif
+            // 游標未鎖定時（Esc 解鎖後）左鍵用於重新鎖定，不觸發攻擊
+            if (Cursor.lockState != CursorLockMode.Locked) return false;
             return attackAction != null && attackAction.WasPressedThisFrame();
         }
     }
@@ -97,13 +103,49 @@ public class GameInput : MonoBehaviour
             return skillAction != null && skillAction.WasPressedThisFrame();
         }
     }
-    public bool RestartPressed => restartAction != null && restartAction.WasPressedThisFrame();
+    public bool RestartPressed
+    {
+        get
+        {
+#if UNITY_EDITOR
+            if (editorRestartPressed) { editorRestartPressed = false; return true; }
+#endif
+            return restartAction != null && restartAction.WasPressedThisFrame();
+        }
+    }
+
+    // Esc 解鎖游標
+    public bool EscapePressedThisFrame
+    {
+        get
+        {
+#if UNITY_EDITOR
+            if (editorEscapePressed) { editorEscapePressed = false; return true; }
+#endif
+            return Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+        }
+    }
+
+    // 解鎖狀態下點擊畫面重新鎖定
+    public bool LeftClickPressedThisFrame
+    {
+        get
+        {
+#if UNITY_EDITOR
+            if (editorClickPressed) { editorClickPressed = false; return true; }
+#endif
+            return Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+        }
+    }
 
     // 開場鏡頭期間「任意鍵跳過」：鍵盤任一鍵或滑鼠任一鍵
     public bool AnyKeyPressedThisFrame
     {
         get
         {
+#if UNITY_EDITOR
+            if (editorAnyKeyPressed) { editorAnyKeyPressed = false; return true; }
+#endif
             bool keyboard = Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame;
             bool mouse = Mouse.current != null &&
                 (Mouse.current.leftButton.wasPressedThisFrame || Mouse.current.rightButton.wasPressedThisFrame || Mouse.current.middleButton.wasPressedThisFrame);

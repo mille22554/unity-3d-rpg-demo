@@ -71,13 +71,14 @@ public static class PlayModeSmoke
         {
             stage = 1; stageTime = now;
             player = GameObject.Find("Player");
-            mainCam = Camera.main;
+            mainCam = GameObject.Find("Main Camera").GetComponent<Camera>();
             gameInput = player.GetComponent<GameInput>();
             controller = player.GetComponent<PlayerController>();
             health = player.GetComponent<Health>();
             animator = player.GetComponentInChildren<Animator>();
             orbital = Object.FindFirstObjectByType<CinemachineOrbitalFollow>();
             hand = FindDeep(player.transform, "hand.r");
+            if (gameInput != null) gameInput.editorAnyKeyPressed = true; // 跳過開場鏡頭
             Debug.Log($"[Smoke] refs: animator={animator != null} avatar={(animator != null && animator.avatar != null ? animator.avatar.name : "null")} hand={hand != null} currentState={StateName()} health={health.CurrentHealth}");
         }
         else if (stage == 1 && now - stageTime > 1.0)

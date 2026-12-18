@@ -17,6 +17,7 @@ public class EnemySpawner : MonoBehaviour
     readonly List<EnemyAI> active = new List<EnemyAI>();
     readonly List<PendingRespawn> pending = new List<PendingRespawn>();
     int totalSpawned;
+    bool initialSpawnDone;
 
     struct PendingRespawn
     {
@@ -39,16 +40,23 @@ public class EnemySpawner : MonoBehaviour
             e.gameObject.SetActive(false);
             pool.Add(e);
         }
-
-        // 開場 3 隻：4 個生成點隨機不重複
-        int count = Mathf.Min(initialSpawnCount, spawnPoints.Length);
-        var order = ShuffledIndices(spawnPoints.Length);
-        for (int i = 0; i < count; i++)
-            SpawnAt(spawnPoints[order[i]]);
     }
 
     void Update()
     {
+        // 開場結束（Phase 變 Playing）後才生成開場 3 隻
+        if (!initialSpawnDone)
+        {
+            if (gameManager == null || gameManager.IsCombatActive)
+            {
+                initialSpawnDone = true;
+                int count = Mathf.Min(initialSpawnCount, spawnPoints.Length);
+                var order = ShuffledIndices(spawnPoints.Length);
+                for (int i = 0; i < count; i++)
+                    SpawnAt(spawnPoints[order[i]]);
+            }
+            return;
+        }
         if (pending.Count == 0) return;
         for (int i = pending.Count - 1; i >= 0; i--)
         {
