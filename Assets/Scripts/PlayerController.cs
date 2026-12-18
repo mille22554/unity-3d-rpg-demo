@@ -146,8 +146,8 @@ public class PlayerController : MonoBehaviour
         return local.x >= 0f ? 3 : 2;
     }
 
-    // 將輸入向量轉成相機相對的世界方向（XZ 平面）
-    Vector3 CameraRelativeDirection(Vector2 raw)
+    // 將輸入向量轉成相機相對的世界方向（XZ 平面），供技能與軟性索敵使用
+    public Vector3 CameraRelativeDirection(Vector2 raw)
     {
         if (raw.sqrMagnitude < 0.0001f) return Vector3.zero;
 

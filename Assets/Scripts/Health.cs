@@ -12,6 +12,11 @@ public class Health : MonoBehaviour, IDamageable
     // 由外部控制（例如玩家閃避期間、敵人出生保護）
     public bool Invulnerable { get; set; }
 
+    // 最近一次成功受傷的擊退資訊（敵人 AI 訂閱 OnDamaged 後讀取套用）
+    public Vector3 LastKnockbackDirection { get; private set; }
+    public float LastKnockbackForce { get; private set; }
+    public float LastKnockbackDuration { get; private set; }
+
     // (current, max)
     public event Action<float, float> OnHealthChanged;
     public event Action OnDamaged;
@@ -22,12 +27,15 @@ public class Health : MonoBehaviour, IDamageable
         CurrentHealth = maxHealth;
     }
 
-    public bool TakeDamage(float amount)
+    public bool TakeDamage(float damage, Vector3 knockbackDirection, float knockbackForce, float knockbackDuration = 0.2f)
     {
-        if (!IsAlive || Invulnerable || amount <= 0f)
+        if (!IsAlive || Invulnerable || damage <= 0f)
             return false;
 
-        CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
+        CurrentHealth = Mathf.Max(0f, CurrentHealth - damage);
+        LastKnockbackDirection = knockbackDirection;
+        LastKnockbackForce = knockbackForce;
+        LastKnockbackDuration = knockbackDuration;
         OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
         OnDamaged?.Invoke();
         if (CurrentHealth <= 0f)
@@ -47,6 +55,9 @@ public class Health : MonoBehaviour, IDamageable
     {
         CurrentHealth = maxHealth;
         Invulnerable = false;
+        LastKnockbackDirection = Vector3.zero;
+        LastKnockbackForce = 0f;
+        LastKnockbackDuration = 0f;
         OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
     }
 }

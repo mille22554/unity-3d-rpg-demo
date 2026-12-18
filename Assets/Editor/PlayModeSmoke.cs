@@ -91,13 +91,13 @@ public static class PlayModeSmoke
             float delta = Quaternion.Angle(handRotSnapshot, hand.localRotation);
             Debug.Log($"[Smoke] idle anim bone delta={delta:0.00}° (expect > 0) state={StateName()}");
             startPos = player.transform.position;
-            gameInput.editorMoveOverride = new Vector2(0f, 1f);
+            gameInput.editorMoveOverride = new Vector2(0f, -1f); // 模擬 S（向南，避開測試靶）
             stage = 3; stageTime = now;
         }
         else if (stage == 3 && now - stageTime > 0.6)
         {
             Vector3 delta = player.transform.position - startPos;
-            Debug.Log($"[Smoke] Move(W) 0.6s: delta={delta} distXZ={new Vector2(delta.x, delta.z).magnitude:0.00} y={delta.y:0.000} state={StateName()}");
+            Debug.Log($"[Smoke] Move(S) 0.6s: delta={delta} distXZ={new Vector2(delta.x, delta.z).magnitude:0.00} y={delta.y:0.000} state={StateName()}");
             gameInput.editorMoveOverride = Vector2.zero;
             yawBefore = orbital.HorizontalAxis.Value;
             gameInput.editorLookOverride = new Vector2(100f, 0f);
@@ -121,7 +121,7 @@ public static class PlayModeSmoke
         }
         else if (stage == 6 && now - stageTime > 0.12)
         {
-            bool tookDamage = health.TakeDamage(10f);
+            bool tookDamage = health.TakeDamage(10f, Vector3.zero, 0f);
             Vector3 d = player.transform.position - dodgeStartPos;
             Debug.Log($"[Smoke] dodge mid: IsDodging={controller.IsDodging} state={StateName()} movedXZ={new Vector2(d.x, d.z).magnitude:0.00} tookDamageWhileDodge={tookDamage} (expect False) hp={health.CurrentHealth}");
             stage = 7; stageTime = now;
@@ -130,14 +130,14 @@ public static class PlayModeSmoke
         {
             Vector3 d = player.transform.position - dodgeStartPos;
             Debug.Log($"[Smoke] dodge end: IsDodging={controller.IsDodging} state={StateName()} totalXZ={new Vector2(d.x, d.z).magnitude:0.00} (expect ~4.2) cooldownRemaining={controller.DodgeCooldownRemaining:0.00} (expect ~0.67..0.80)");
-            bool hit = health.TakeDamage(10f);
+            bool hit = health.TakeDamage(10f, Vector3.zero, 0f);
             Debug.Log($"[Smoke] damage after dodge: took={hit} hp={health.CurrentHealth} (expect True / 90)");
             stage = 8; stageTime = now;
         }
         else if (stage == 8 && now - stageTime > 0.05)
         {
             Debug.Log($"[Smoke] after hit state={StateName()} (expect Hit)");
-            health.TakeDamage(1000f);
+            health.TakeDamage(1000f, Vector3.zero, 0f);
             Debug.Log($"[Smoke] after lethal: alive={health.IsAlive} hp={health.CurrentHealth} inputLocked={controller.InputLocked}");
             stage = 9; stageTime = now;
         }

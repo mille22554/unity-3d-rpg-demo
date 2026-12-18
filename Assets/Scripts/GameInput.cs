@@ -42,6 +42,7 @@ public class GameInput : MonoBehaviour
     [System.NonSerialized] public Vector2 editorMoveOverride;
     [System.NonSerialized] public Vector2 editorLookOverride;
     [System.NonSerialized] public bool editorDodgePressed;
+    [System.NonSerialized] public bool editorAttackPressed;
 #endif
 
     public Vector2 Move
@@ -65,7 +66,16 @@ public class GameInput : MonoBehaviour
             return lookAction != null ? lookAction.ReadValue<Vector2>() : Vector2.zero;
         }
     }
-    public bool AttackPressed => attackAction != null && attackAction.WasPressedThisFrame();
+    public bool AttackPressed
+    {
+        get
+        {
+#if UNITY_EDITOR
+            if (editorAttackPressed) { editorAttackPressed = false; return true; }
+#endif
+            return attackAction != null && attackAction.WasPressedThisFrame();
+        }
+    }
     public bool DodgePressed
     {
         get

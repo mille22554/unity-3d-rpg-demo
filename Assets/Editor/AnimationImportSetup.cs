@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using UnityEditor;
@@ -7,6 +8,14 @@ using UnityEngine;
 public static class AnimationImportSetup
 {
     static readonly string[] LoopTakes = { "Idle_A", "Idle_B", "Running_A", "Running_B", "Melee_Blocking" };
+
+    // 連擊揮擊幀事件（normalized 0.4；與 attackSpeed 1.7 同步縮放）
+    static readonly Dictionary<string, float> HitEventTimes = new Dictionary<string, float>
+    {
+        { "Melee_1H_Attack_Chop", 1.07f * 0.4f },
+        { "Melee_1H_Attack_Slice_Diagonal", 1.00f * 0.4f },
+        { "Melee_1H_Attack_Slice_Horizontal", 1.37f * 0.4f },
+    };
 
     public static void Apply()
     {
@@ -25,10 +34,34 @@ public static class AnimationImportSetup
                 d.lockRootHeightY = true;
                 d.keepOriginalPositionY = true;
                 d.keepOriginalPositionXZ = true;
+                if (HitEventTimes.TryGetValue(d.takeName, out float hitTime))
+                {
+                    d.events = new[] { new AnimationEvent { functionName = "OnHitFrame", time = hitTime } };
+                }
+                else
+                {
+                    d.events = new AnimationEvent[0];
+                }
             }
             importer.clipAnimations = defs;
             importer.SaveAndReimport();
             Debug.Log($"[AnimationImportSetup] {path}: {defs.Length} clips, loops={string.Join(",", defs.Where(d => d.loopTime).Select(d => d.takeName))}");
+        }
+
+        // 角色 FBX 建立 Generic Avatar（Animator 需要 Avatar 才能把 clip 路徑綁到骨骼）
+        foreach (string charPath in new[]
+        {
+            "Assets/ThirdParty/KayKit/Adventurers/Characters/Knight.fbx",
+            "Assets/ThirdParty/KayKit/Adventurers/Characters/Barbarian.fbx",
+        })
+        {
+            var importer = AssetImporter.GetAtPath(charPath) as ModelImporter;
+            if (importer == null) continue;
+            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            importer.SaveAndReimport();
+            var avatar = AssetDatabase.LoadAllAssetsAtPath(charPath).OfType<Avatar>().FirstOrDefault();
+            Debug.Log($"[AnimationImportSetup] {charPath}: avatarSetup={importer.avatarSetup} avatar={(avatar != null ? avatar.name : "null")}");
         }
     }
 

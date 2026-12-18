@@ -66,6 +66,32 @@ public static class AnimatorBuilder
             exit.duration = 0.05f;
         }
 
+        // --- 三連擊（播放速度 1.7 倍）---
+        var attackClips = new (string state, string clip, int index)[]
+        {
+            ("Attack1", "Melee_1H_Attack_Chop", 0),
+            ("Attack2", "Melee_1H_Attack_Slice_Diagonal", 1),
+            ("Attack3", "Melee_1H_Attack_Slice_Horizontal", 2),
+        };
+        foreach (var a in attackClips)
+        {
+            var st = sm.AddState(a.state);
+            st.motion = Clip("Rig_Medium_CombatMelee", a.clip);
+            st.speed = 1.7f;
+
+            var enter = sm.AddAnyStateTransition(st);
+            enter.hasExitTime = false;
+            enter.duration = 0f;
+            enter.canTransitionToSelf = false;
+            enter.AddCondition(AnimatorConditionMode.If, 0f, "Attack");
+            enter.AddCondition(AnimatorConditionMode.Equals, a.index, "AttackIndex");
+
+            var exit = st.AddTransition(locoState);
+            exit.hasExitTime = true;
+            exit.exitTime = 1.0f;
+            exit.duration = 0.05f;
+        }
+
         // --- 受擊（可打斷其他狀態）---
         var hitState = sm.AddState("Hit");
         hitState.motion = Clip("Rig_Medium_General", "Hit_A");
