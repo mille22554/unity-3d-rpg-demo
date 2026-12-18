@@ -45,8 +45,7 @@ public class GameInput : MonoBehaviour
     [System.NonSerialized] public bool editorAttackPressed;
     [System.NonSerialized] public bool editorSkillPressed;
     [System.NonSerialized] public bool editorAnyKeyPressed;
-    [System.NonSerialized] public bool editorEscapePressed;
-    [System.NonSerialized] public bool editorClickPressed;
+    [System.NonSerialized] public bool editorPausePressed;
     [System.NonSerialized] public bool editorRestartPressed;
 #endif
 
@@ -114,27 +113,16 @@ public class GameInput : MonoBehaviour
         }
     }
 
-    // Esc 解鎖游標
-    public bool EscapePressedThisFrame
+    // Esc 或 P：暫停／繼續
+    public bool PausePressedThisFrame
     {
         get
         {
 #if UNITY_EDITOR
-            if (editorEscapePressed) { editorEscapePressed = false; return true; }
+            if (editorPausePressed) { editorPausePressed = false; return true; }
 #endif
-            return Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
-        }
-    }
-
-    // 解鎖狀態下點擊畫面重新鎖定
-    public bool LeftClickPressedThisFrame
-    {
-        get
-        {
-#if UNITY_EDITOR
-            if (editorClickPressed) { editorClickPressed = false; return true; }
-#endif
-            return Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+            if (Keyboard.current == null) return false;
+            return Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.pKey.wasPressedThisFrame;
         }
     }
 

@@ -17,6 +17,7 @@ public class GameManager : MonoBehaviour
     public int TotalEnemies => totalEnemies;
     public GamePhase Phase { get; private set; } = GamePhase.Intro;
     public bool IsCombatActive => Phase == GamePhase.Playing;
+    public bool IsPaused { get; private set; }
     public bool CursorLocked { get; private set; }
 
     public event Action<int, int> OnKillsChanged;
@@ -50,18 +51,41 @@ public class GameManager : MonoBehaviour
     {
         if (input == null) return;
 
+        // 每幀讀取（消耗）暫停輸入；僅 Playing 且非結算畫面時有效
+        bool pausePressed = input.PausePressedThisFrame;
+
         if (Phase == GamePhase.Playing)
         {
-            if (input.EscapePressedThisFrame)
-                UnlockCursor();
-            else if (!CursorLocked && input.LeftClickPressedThisFrame)
-                LockCursor();
+            // Esc 或 P：開／關暫停（Intro / Victory / Defeat 不可暫停）
+            if (pausePressed)
+            {
+                if (IsPaused) ResumeGame();
+                else PauseGame();
+            }
         }
         else if (Phase == GamePhase.Victory || Phase == GamePhase.Defeat)
         {
             if (input.RestartPressed)
                 RestartGame();
         }
+    }
+
+    public void PauseGame()
+    {
+        if (Phase != GamePhase.Playing || IsPaused) return;
+        IsPaused = true;
+        Time.timeScale = 0f;
+        if (playerController != null) playerController.InputLocked = true;
+        UnlockCursor();
+    }
+
+    public void ResumeGame()
+    {
+        if (!IsPaused) return;
+        IsPaused = false;
+        Time.timeScale = 1f;
+        if (Phase == GamePhase.Playing && playerController != null) playerController.InputLocked = false;
+        LockCursor();
     }
 
     public void LockCursor()
@@ -88,6 +112,8 @@ public class GameManager : MonoBehaviour
         if (Kills >= totalEnemies)
         {
             Phase = GamePhase.Victory;
+            IsPaused = false;
+            Time.timeScale = 1f;
             if (playerController != null) playerController.InputLocked = true;
             UnlockCursor();
             OnVictory?.Invoke();
@@ -98,6 +124,8 @@ public class GameManager : MonoBehaviour
     {
         if (Phase != GamePhase.Playing) return;
         Phase = GamePhase.Defeat;
+        IsPaused = false;
+        Time.timeScale = 1f;
         if (playerController != null) playerController.InputLocked = true;
         UnlockCursor();
         OnDefeat?.Invoke();
@@ -106,6 +134,7 @@ public class GameManager : MonoBehaviour
     // 重開：整場景重載（全專案無 DontDestroyOnLoad，所有狀態自動重置）
     public void RestartGame()
     {
+        IsPaused = false;
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }

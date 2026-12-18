@@ -3,7 +3,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// 步驟 7 煙霧測試：開場鏡頭與跳過、HUD 數值同步（血量/技能冷卻/擊殺）、游標鎖定解鎖、Defeat/Victory 畫面、R 與按鈕重開後狀態重置
+// 步驟 7/10 煙霧測試：開場鏡頭與跳過、HUD 數值、暫停（Esc/P、Resume、Restart、限制）、Defeat/Victory 畫面、R 與按鈕重開重置
 public static class PlayModeSmoke7
 {
     const string ArmedKey = "smoke.step7.armed";
@@ -63,20 +63,27 @@ public static class PlayModeSmoke7
         {
             Acquire();
             Debug.Log($"[Smoke7] initial: phase={gm.Phase} (expect Intro) inputLocked={controller.InputLocked} (True) centerMsg={hud.CenterMessageActive} (True) introState={intro.State} mainCamEnabled={mainCam.enabled} (False) introCamEnabled={GameObject.Find("IntroCamera").GetComponent<Camera>().enabled} (True) cursorLocked={gm.CursorLocked} (False)");
+            // 開場期間按暫停應無效（與跳過鍵分開不同幀，避免同時消耗）
+            gameInput.editorPausePressed = true;
+            stage = 19; stageTime = now;
+        }
+        else if (stage == 19 && now - stageTime > 0.12)
+        {
+            Debug.Log($"[Smoke7] Pause during Intro ignored: phase={gm.Phase} (Intro) paused={gm.IsPaused} (expect False) pausePanel={hud.PausePanelActive} (False)");
             gameInput.editorAnyKeyPressed = true; // 任意鍵跳過開場
             skipT = now;
             stage = 1;
         }
         else if (stage == 1 && now - skipT > 0.15)
         {
-            Debug.Log($"[Smoke7] skipped +0.15s: phase={gm.Phase} (Playing) inputLocked={controller.InputLocked} (False) cursorLocked={gm.CursorLocked} (True) introState={intro.State} (Blending) mainCamEnabled={mainCam.enabled} brainEnabled={brain.enabled}");
+            Debug.Log($"[Smoke7] skipped +0.15s: phase={gm.Phase} (Playing) inputLocked={controller.InputLocked} (False) cursorLocked={gm.CursorLocked} (True) introState={intro.State} (Blending) mainCamEnabled={mainCam.enabled} brainEnabled={brain.enabled} paused={gm.IsPaused} (False)");
             stage = 2;
         }
         else if (stage == 2 && now - skipT > 1.15)
         {
             Vector3 toCam = mainCam.transform.position - (player.transform.position + Vector3.up * 1.4f);
             var actives = Object.FindObjectsByType<EnemyAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-            Debug.Log($"[Smoke7] after intro: introState={intro.State} (Done) introCamEnabled={GameObject.Find("IntroCamera").GetComponent<Camera>().enabled} (False) mainCamEnabled={mainCam.enabled} camDist={toCam.magnitude:0.00} (expect 6.0) centerMsg={hud.CenterMessageActive} (False) activeEnemies={actives.Length} (expect 3)");
+            Debug.Log($"[Smoke7] after intro: introState={intro.State} (Done) introCamEnabled={GameObject.Find("IntroCamera").GetComponent<Camera>().enabled} (False) mainCamEnabled={mainCam.enabled} camDist={toCam.magnitude:0.00} (expect 8.0) centerMsg={hud.CenterMessageActive} (False) activeEnemies={actives.Length} (expect 3)");
             foreach (var e in actives) e.enabled = false; // 停用敵人避免干擾 HUD 測試
             stage = 3; stageTime = now;
         }
@@ -107,28 +114,46 @@ public static class PlayModeSmoke7
         else if (stage == 7 && now - stageTime > 0.1)
         {
             Debug.Log($"[Smoke7] HUD after dmg10: hpFill={hud.HealthFillAmount:0.00} (0.90) hpText='{hud.HealthTextValue}' (90 / 100)");
-            gameInput.editorEscapePressed = true; // Esc 解鎖
+            gameInput.editorPausePressed = true; // Esc/P 暫停
             stage = 8; stageTime = now;
         }
-        else if (stage == 8 && now - stageTime > 0.08)
+        else if (stage == 8 && now - stageTime > 0.1)
         {
-            Debug.Log($"[Smoke7] Esc: cursorLocked={gm.CursorLocked} (expect False)");
-            gameInput.editorClickPressed = true; // 點擊畫面重新鎖定
+            Debug.Log($"[Smoke7] Pause: paused={gm.IsPaused} (True) timeScale={Time.timeScale} (0) cursorLocked={gm.CursorLocked} (False) pausePanel={hud.PausePanelActive} (True) playerInputLocked={controller.InputLocked} (True)");
+            hud.ResumeButton.onClick.Invoke(); // Resume 按鈕
             stage = 9; stageTime = now;
         }
-        else if (stage == 9 && now - stageTime > 0.08)
+        else if (stage == 9 && now - stageTime > 0.1)
         {
-            Debug.Log($"[Smoke7] Click: cursorLocked={gm.CursorLocked} (expect True)");
-            health.TakeDamage(1000f, Vector3.zero, 0f); // 觸發 Defeat
+            Debug.Log($"[Smoke7] Resume button: paused={gm.IsPaused} (False) timeScale={Time.timeScale} (1) cursorLocked={gm.CursorLocked} (True) pausePanel={hud.PausePanelActive} (False) playerInputLocked={controller.InputLocked} (False)");
+            gameInput.editorPausePressed = true; // 再暫停，用 P/Esc 鍵路徑恢復
             stage = 10; stageTime = now;
         }
-        else if (stage == 10 && now - stageTime > 0.15)
+        else if (stage == 10 && now - stageTime > 0.08)
         {
-            Debug.Log($"[Smoke7] Defeat: phase={gm.Phase} inputLocked={controller.InputLocked} (True) cursorLocked={gm.CursorLocked} (False) endPanel={hud.EndPanelActive} (True) title='{hud.EndTitleValue}' (DEFEAT) restarthint={hud.EndPanelActive}");
-            gameInput.editorRestartPressed = true; // R 重開
+            Debug.Log($"[Smoke7] Pause again: paused={gm.IsPaused} (True) timeScale={Time.timeScale} (0) pausePanel={hud.PausePanelActive} (True)");
+            gameInput.editorPausePressed = true; // 暫停中按 Esc/P 繼續
             stage = 11; stageTime = now;
         }
-        else if (stage == 11 && now - stageTime > 0.9)
+        else if (stage == 11 && now - stageTime > 0.08)
+        {
+            Debug.Log($"[Smoke7] Resume via P/Esc: paused={gm.IsPaused} (False) timeScale={Time.timeScale} (1) cursorLocked={gm.CursorLocked} (True) pausePanel={hud.PausePanelActive} (False)");
+            health.TakeDamage(1000f, Vector3.zero, 0f); // 觸發 Defeat
+            stage = 12; stageTime = now;
+        }
+        else if (stage == 12 && now - stageTime > 0.15)
+        {
+            Debug.Log($"[Smoke7] Defeat: phase={gm.Phase} inputLocked={controller.InputLocked} (True) cursorLocked={gm.CursorLocked} (False) endPanel={hud.EndPanelActive} (True) title='{hud.EndTitleValue}' (DEFEAT)");
+            gameInput.editorPausePressed = true; // Defeat 時按暫停應無效
+            stage = 13; stageTime = now;
+        }
+        else if (stage == 13 && now - stageTime > 0.08)
+        {
+            Debug.Log($"[Smoke7] Pause during Defeat ignored: paused={gm.IsPaused} (False) pausePanel={hud.PausePanelActive} (False)");
+            gameInput.editorRestartPressed = true; // R 重開
+            stage = 14; stageTime = now;
+        }
+        else if (stage == 14 && now - stageTime > 0.9)
         {
             var oldGm = gm;
             Acquire();
@@ -137,23 +162,29 @@ public static class PlayModeSmoke7
             Debug.Log($"[Smoke7] after R restart: newScene={gm != oldGm} phase={gm.Phase} (Intro) inputLocked={controller.InputLocked} (True) kills={gm.Kills} (0) hp={health.CurrentHealth} (100) hpFill={hud.HealthFillAmount:0.00} hpText='{hud.HealthTextValue}' killsText='{hud.KillsTextValue}' skillFill={hud.SkillFillAmount:0.00} centerMsg={hud.CenterMessageActive} (True) activeEnemies={activeEnemies} (0) pooled={pooled} (3)");
             gameInput.editorAnyKeyPressed = true; // 再次跳過開場
             skipT2 = now;
-            stage = 12;
+            stage = 15;
         }
-        else if (stage == 12 && now - skipT2 > 0.9)
+        else if (stage == 15 && now - skipT2 > 0.9)
         {
             int alive = Object.FindObjectsByType<EnemyAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Count(e => e.IsAlive);
             Debug.Log($"[Smoke7] 2nd session: phase={gm.Phase} (Playing) aliveEnemies={alive} (expect 3) kills={gm.Kills} (0)");
             for (int i = 0; i < 8; i++) gm.AddKill();
-            stage = 13; stageTime = now;
+            stage = 16; stageTime = now;
         }
-        else if (stage == 13 && now - stageTime > 0.15)
+        else if (stage == 16 && now - stageTime > 0.15)
         {
             Debug.Log($"[Smoke7] Victory: phase={gm.Phase} inputLocked={controller.InputLocked} (True) cursorLocked={gm.CursorLocked} (False) endPanel={hud.EndPanelActive} (True) title='{hud.EndTitleValue}' (VICTORY) killsText='{hud.KillsTextValue}' (Kills 8/8)");
+            gameInput.editorPausePressed = true; // Victory 時按暫停應無效
+            stage = 17; stageTime = now;
+        }
+        else if (stage == 17 && now - stageTime > 0.08)
+        {
+            Debug.Log($"[Smoke7] Pause during Victory ignored: paused={gm.IsPaused} (False) pausePanel={hud.PausePanelActive} (False)");
             var oldGm = gm;
             hud.RestartButton.onClick.Invoke(); // 按鈕重開
-            stage = 14; stageTime = now;
+            stage = 18; stageTime = now;
         }
-        else if (stage == 14 && now - stageTime > 0.9)
+        else if (stage == 18 && now - stageTime > 0.9)
         {
             var oldGm = gm;
             Acquire();

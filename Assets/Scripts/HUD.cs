@@ -20,16 +20,23 @@ public class HUD : MonoBehaviour
     [Header("計數")]
     [SerializeField] TMP_Text killsText;
 
-    [Header("中央訊息 / 結束畫面")]
+    [Header("中央訊息")]
     [SerializeField] GameObject centerMessage;
     [SerializeField] TMP_Text centerMessageText;
+
+    [Header("結束畫面")]
     [SerializeField] GameObject endPanel;
     [SerializeField] TMP_Text endTitleText;
     [SerializeField] TMP_Text endHintText;
     [SerializeField] Button restartButton;
 
+    [Header("暫停選單")]
+    [SerializeField] GameObject pausePanel;
+    [SerializeField] Button resumeButton;
+    [SerializeField] Button pauseRestartButton;
+
     [SerializeField] string introText =
-        "WASD  Move      Mouse  Camera\nLMB  Attack      Shift  Dodge      Q  Skill\n\nPress any key to skip";
+        "WASD  Move      Mouse  Camera\nLMB  Attack      Shift  Dodge      Q  Skill\nEsc / P  Pause\n\nPress any key to skip";
 
     GamePhase lastPhase = (GamePhase)(-1);
     int lastSkillTenths = -1;
@@ -45,6 +52,11 @@ public class HUD : MonoBehaviour
     public string EndTitleValue => endTitleText != null ? endTitleText.text : "";
     public bool CenterMessageActive => centerMessage != null && centerMessage.activeSelf;
     public Button RestartButton => restartButton;
+    public bool PausePanelActive => pausePanel != null && pausePanel.activeSelf;
+    public Button ResumeButton => resumeButton;
+    public Button PauseRestartButton => pauseRestartButton;
+
+    bool lastPaused;
 
     void Start()
     {
@@ -64,6 +76,16 @@ public class HUD : MonoBehaviour
         {
             restartButton.onClick.AddListener(gameManager.RestartGame);
             restartButton.onClick.AddListener(PlayUiClick);
+        }
+        if (resumeButton != null && gameManager != null)
+        {
+            resumeButton.onClick.AddListener(gameManager.ResumeGame);
+            resumeButton.onClick.AddListener(PlayUiClick);
+        }
+        if (pauseRestartButton != null && gameManager != null)
+        {
+            pauseRestartButton.onClick.AddListener(gameManager.RestartGame);
+            pauseRestartButton.onClick.AddListener(PlayUiClick);
         }
 
         ApplyHealth(playerHealth != null ? playerHealth.CurrentHealth : 100f,
@@ -88,6 +110,16 @@ public class HUD : MonoBehaviour
             restartButton.onClick.RemoveListener(gameManager.RestartGame);
             restartButton.onClick.RemoveListener(PlayUiClick);
         }
+        if (resumeButton != null && gameManager != null)
+        {
+            resumeButton.onClick.RemoveListener(gameManager.ResumeGame);
+            resumeButton.onClick.RemoveListener(PlayUiClick);
+        }
+        if (pauseRestartButton != null && gameManager != null)
+        {
+            pauseRestartButton.onClick.RemoveListener(gameManager.RestartGame);
+            pauseRestartButton.onClick.RemoveListener(PlayUiClick);
+        }
     }
 
     void PlayUiClick()
@@ -99,6 +131,12 @@ public class HUD : MonoBehaviour
     {
         if (gameManager != null && gameManager.Phase != lastPhase)
             ApplyPhase();
+
+        if (gameManager != null && gameManager.IsPaused != lastPaused)
+        {
+            lastPaused = gameManager.IsPaused;
+            if (pausePanel != null) pausePanel.SetActive(lastPaused);
+        }
 
         // 技能冷卻 fill 與秒數
         if (combat != null)

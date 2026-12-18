@@ -33,12 +33,12 @@ public static class ArenaSceneBuilder
     static void SetupEnvironment()
     {
         RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.22f, 0.24f, 0.30f);
+        RenderSettings.ambientLight = new Color(0.36f, 0.40f, 0.46f);
         RenderSettings.skybox = null;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.012f;
-        RenderSettings.fogColor = new Color(0.05f, 0.06f, 0.09f);
+        RenderSettings.fogDensity = 0.006f;
+        RenderSettings.fogColor = new Color(0.55f, 0.68f, 0.80f);
     }
 
     static void BuildLighting()
@@ -66,7 +66,7 @@ public static class ArenaSceneBuilder
         camGo.tag = "MainCamera";
         var cam = camGo.AddComponent<Camera>();
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0.05f, 0.06f, 0.09f);
+        cam.backgroundColor = new Color(0.55f, 0.68f, 0.80f);
         cam.fieldOfView = 55f;
         cam.nearClipPlane = 0.1f;
         cam.farClipPlane = 120f;
@@ -136,10 +136,10 @@ public static class ArenaSceneBuilder
             MarkStatic(corner);
         }
 
-        // 場內四根柱子（就近中線，不擋生成點）
+        // 場內四根柱子（四角內側，避開中心軸線以免擋住預設相機）
         var pillarRoot = new GameObject("Pillars");
         pillarRoot.transform.SetParent(root.transform, false);
-        Vector3[] pillarPos = { new Vector3(13, 0, 0), new Vector3(-13, 0, 0), new Vector3(0, 0, 13), new Vector3(0, 0, -13) };
+        Vector3[] pillarPos = { new Vector3(13, 0, 13), new Vector3(-13, 0, 13), new Vector3(-13, 0, -13), new Vector3(13, 0, -13) };
         for (int p = 0; p < pillarPos.Length; p++)
         {
             var pillar = SpawnModel(pillarRoot.transform, "template-detail", pillarPos[p], Quaternion.Euler(0f, p * 90f, 0f));

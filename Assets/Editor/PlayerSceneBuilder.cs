@@ -118,13 +118,13 @@ public static class PlayerSceneBuilder
         var vcam = rig.AddComponent<CinemachineCamera>();
         vcam.Follow = camTarget.transform;
         vcam.LookAt = camTarget.transform;
-        vcam.Lens.FieldOfView = 55f;
+        vcam.Lens.FieldOfView = 50f;
         vcam.Lens.NearClipPlane = 0.1f;
         vcam.Lens.FarClipPlane = 120f;
 
         var orbital = rig.AddComponent<CinemachineOrbitalFollow>();
         orbital.OrbitStyle = CinemachineOrbitalFollow.OrbitStyles.Sphere;
-        orbital.Radius = 6f;
+        orbital.Radius = 8f;
         orbital.HorizontalAxis.Value = 0f;
         orbital.HorizontalAxis.Recentering.Enabled = false;
         orbital.VerticalAxis.Value = 20f;
@@ -135,6 +135,15 @@ public static class PlayerSceneBuilder
 
         var composer = rig.AddComponent<CinemachineRotationComposer>();
         composer.Damping = new Vector2(0.15f, 0.15f);
+
+        var deoccluder = rig.AddComponent<CinemachineDeoccluder>();
+        deoccluder.CollideAgainst = 1 << 0;
+        deoccluder.MinimumDistanceFromTarget = 0.4f;
+        deoccluder.AvoidObstacles.Enabled = true;
+        deoccluder.AvoidObstacles.CameraRadius = 0.35f;
+        deoccluder.AvoidObstacles.SmoothingTime = 0.2f;
+        deoccluder.AvoidObstacles.Damping = 0.3f;
+        deoccluder.AvoidObstacles.DampingWhenOccluded = 0.1f;
 
         var cameraCtl = rig.AddComponent<ThirdPersonCamera>();
         SetField(cameraCtl, "orbital", orbital);

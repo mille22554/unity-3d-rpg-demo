@@ -23,15 +23,15 @@ A compact third-person action RPG demo built with **Unity 6 (6000.0.58f2) + URP*
 | 按鍵 | 動作 |
 |---|---|
 | `W` `A` `S` `D` | 相機相對移動（5.5 m/s，平滑轉向） |
-| 滑鼠移動 | 軌道相機（距離 6 m，俯仰 -20°～60°） |
+| 滑鼠移動 | 軌道相機（距離 8 m、FOV 50、俯仰 -20°～60°；Cinemachine Deoccluder 避免牆柱遮擋鏡頭） |
 | 滑鼠左鍵 | 三連擊（傷害 10 / 12 / 18，第三段擊退 4 m/s・0.2s；輸入緩衝 0.25s；判定幀後可用閃避或技能取消後搖） |
 | `Shift` / `Space` | 閃避（12 m/s・0.35s・全程無敵幀・結束後冷卻 0.8s；判定幀前不可用於取消攻擊） |
 | `Q` | 旋風斬（施放後 0.25s 單次結算；半徑 3m・傷害 25・擊退 6 m/s・0.25s；鎖移動 0.8s；冷卻 6s；粒子環 + 鏡頭震動） |
 | `R` | Victory / Defeat 畫面重新開始（或點擊 Restart 按鈕） |
 | 任意鍵 | 跳過 3 秒開場鏡頭 |
-| `Esc` / 滑鼠左鍵 | 解鎖游標 / 重新鎖定游標 |
+| `Esc` / `P` | 暫停／繼續（暫停選單：Resume / Restart，期間 `Time.timeScale=0` 並解鎖游標；Victory / Defeat / 開場不可暫停） |
 
-流程：開場鏡頭（3s，可跳過）→ 戰鬥（共 8 隻敵人，同時最多 3 隻）→ 擊殺 8 隻 Victory／玩家 HP 歸零 Defeat → 重開（整場景重載）。
+流程：開場鏡頭（3s，可跳過）→ 戰鬥（共 8 隻敵人，同時最多 3 隻，可隨時 Esc/P 暫停）→ 擊殺 8 隻 Victory／玩家 HP 歸零 Defeat → 重開（整場景重載）。
 
 ---
 
@@ -43,10 +43,10 @@ A compact third-person action RPG demo built with **Unity 6 (6000.0.58f2) + URP*
 - **輸入緩衝與連擊**：按鍵先記錄時間戳，上一段結束前 ≤0.25s 內按鍵自動接段；結束後 0.15s 寬限內未接續則索引歸零；每段攻擊以程式推 CharacterController 小踏步 0.3m。
 - **軟性索敵**：每段攻擊起手在 3m、前方 60° 扇形內找最近存活敵人面向它；否則面向輸入方向或維持原朝向。
 - **閃避取消 / 無敵幀**：`PlayerController.IsDodgeReady` 在 `MovementLocked` 時僅於 `PlayerCombat.CanDodgeCancel`（判定幀之後）放行；閃避全程 `Health.Invulnerable=true`，敵人攻擊命中時 `TakeDamage` 會回傳 false。
-- **Cinemachine 3.x**：`CinemachineCamera` + `CinemachineOrbitalFollow`（Sphere，半徑 6，垂直 -20°～60°）+ `CinemachineRotationComposer`；`ThirdPersonCamera` 直接改寫軌道軸（水平軸 wrap 到 ±180°）。技能鏡頭震動用 `CinemachineImpulseSource`（Uniform/Recoil）＋ `CinemachineImpulseListener`。
+- **Cinemachine 3.x**：`CinemachineCamera` + `CinemachineOrbitalFollow`（Sphere，半徑 8，垂直 -20°～60°，FOV 50）+ `CinemachineRotationComposer` + `CinemachineDeoccluder`（避開牆、柱與地板）；`ThirdPersonCamera` 直接改寫軌道軸（水平軸 wrap 到 ±180°）。技能鏡頭震動用 `CinemachineImpulseSource`（Uniform/Recoil）＋ `CinemachineImpulseListener`。
 - **受擊閃白（MPB）**：`HitFlash` 用 `MaterialPropertyBlock` 設 `_EmissionColor`（不複製材質）；0.08s 白色閃白覆蓋 Windup 脈動，結束還原基底（脈動或黑色），不殘留；玩家與敵人共用。
 - **NonAlloc 查詢**：命中/技能/軟性索敵/敵人攻擊/分離推開全部用 `Physics.OverlapSphereNonAlloc` + 預配置 buffer / 集合重用；HUD 冷卻秒數字串預先配置；HUD 只在數值變動時更新文字。
-- **流程與游標**：`GameManager` 管理 `Intro → Playing → Victory / Defeat`、游標鎖定、擊殺計數、R / 按鈕重開（`SceneManager.LoadScene`；全專案無 `DontDestroyOnLoad`）。
+- **流程與游標**：`GameManager` 管理 `Intro → Playing → Victory / Defeat`、暫停（Esc/P，`Time.timeScale=0`、解鎖游標、Resume/Restart 按鈕）、游標鎖定、擊殺計數、R / 按鈕重開（`SceneManager.LoadScene`；全專案無 `DontDestroyOnLoad`）。畫面使用淺藍灰天空與同色霧效；HUD 為矩形框線風格（白邊框＋深底、TMP 描邊）確保亮背景可讀；玩家右手（`handslot.r`）掛 `sword_1handed`、敵人右手掛 `axe_2handed`，隨骨架動畫跟隨。
 - **報表/流程工具**：開場鏡頭與 HUD 皆由 Editor 腳本可重現建立（`Assets/Editor/*SceneBuilder.cs`、`HudSetup.cs`、`FeedbackSetup.cs`、`EnemySetup.cs`），場景 `Assets/Scenes/Arena.unity`。
 
 ---
@@ -139,7 +139,7 @@ A compact third-person action RPG demo built with **Unity 6 (6000.0.58f2) + URP*
 Unity.exe -batchmode -projectPath . -executeMethod PlayModeSmoke.RunStep3Smoke
 Unity.exe -batchmode -projectPath . -executeMethod PlayModeSmoke6.RunStep6Combat        # 敵人 AI / 閃避 / 打斷 / 補位 / Defeat
 Unity.exe -batchmode -projectPath . -executeMethod PlayModeSmoke6Victory.RunStep6Victory # 8 殺 Victory
-Unity.exe -batchmode -projectPath . -executeMethod PlayModeSmoke7.RunStep7Smoke          # HUD / 開場 / 游標 / 重開
+Unity.exe -batchmode -projectPath . -executeMethod PlayModeSmoke7.RunStep7Smoke          # HUD / 開場 / 暫停 / 游標 / 重開
 Unity.exe -batchmode -projectPath . -executeMethod PlayModeSmoke8.RunStep8Smoke          # 音效 / 閃白 / 粒子池
 Unity.exe -batchmode -projectPath . -executeMethod PlayModeProfiler.Run                  # 30s Profiler
 ```
