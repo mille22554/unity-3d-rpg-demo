@@ -89,11 +89,11 @@ public static class FeedbackSetup
 
         var so = new SerializedObject(am);
         SetArrayProp(so, "sources", sources);
-        SetGroup(so, "swing", new[] { "knifeSlice", "knifeSlice2" }, 0.7f, 0.9f, 1.15f);
+        SetGroup(so, "swing", new[] { "Assets/Audio/Swing/swing_1.wav", "Assets/Audio/Swing/swing_2.wav", "Assets/Audio/Swing/swing_3.wav" }, 0.54f, 0.95f, 1.1f);
         SetGroup(so, "hit", new[] { "impactPunch_medium_000", "impactPunch_medium_001", "impactPunch_medium_002", "impactPunch_medium_003", "impactPunch_medium_004" }, 0.9f, 0.95f, 1.08f);
         SetGroup(so, "playerHurt", new[] { "impactSoft_medium_000", "impactSoft_medium_001", "impactSoft_medium_002" }, 0.9f, 0.8f, 0.9f);
         SetGroup(so, "enemyDeath", new[] { "impactGeneric_light_000", "impactGeneric_light_001", "impactGeneric_light_002", "impactGeneric_light_003" }, 0.8f, 0.6f, 0.75f);
-        SetGroup(so, "skill", new[] { "drawKnife1" }, 0.9f, 0.75f, 0.85f);
+        SetGroup(so, "skill", new[] { "Assets/Audio/Swing/swing_1.wav", "Assets/Audio/Swing/swing_2.wav", "Assets/Audio/Swing/swing_3.wav" }, 0.9f, 0.68f, 0.74f);
         SetGroup(so, "victory", new[] { "handleCoins" }, 0.9f, 1f, 1f);
         SetGroup(so, "defeat", new[] { "chop" }, 0.9f, 0.55f, 0.65f);
         SetGroup(so, "uiClick", new[] { "metalClick" }, 0.7f, 1f, 1f);
@@ -108,7 +108,9 @@ public static class FeedbackSetup
         clipsProp.arraySize = clipNames.Length;
         for (int i = 0; i < clipNames.Length; i++)
         {
-            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioDir + clipNames[i] + ".ogg");
+            var clip = clipNames[i].Contains("/")
+                ? AssetDatabase.LoadAssetAtPath<AudioClip>(clipNames[i])
+                : AssetDatabase.LoadAssetAtPath<AudioClip>(AudioDir + clipNames[i] + ".ogg");
             if (clip == null) Debug.LogError("[FeedbackSetup] 找不到音效 " + clipNames[i]);
             clipsProp.GetArrayElementAtIndex(i).objectReferenceValue = clip;
         }

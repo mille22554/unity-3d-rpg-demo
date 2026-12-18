@@ -116,8 +116,9 @@ A compact third-person action RPG demo built with **Unity 6 (6000.0.58f2) + URP*
 | 敵人角色 | KayKit Adventurers 2.0 FREE | Kay Lousberg — 同上 | **CC0** | `Barbarian.fbx`、`barbarian_texture.png`、`Props/axe_2handed.fbx`（材質另以 `Assets/Art/Mat_BarbarianRed.mat` 紅色化） |
 | 角色動畫 | KayKit Character Animations 1.1 | Kay Lousberg — https://kaylousberg.itch.io/kaykit-character-animations | **CC0** | `KayKit/Animations/Rig_Medium_General.fbx`、`_MovementBasic.fbx`、`_MovementAdvanced.fbx`、`_CombatMelee.fbx`（Idle/Run/Dodge×4/Hit/Death/Spawn/三連擊/旋風斬等 clips） |
 | 競技場 | Kenney Modular Dungeon Kit 1.0 | Kenney — https://kenney.nl/assets/modular-dungeon-kit | **CC0** | `Kenney/ModularDungeon/`：`template-floor`、`template-floor-detail`、`template-wall`、`template-wall-detail-a`、`template-corner`、`template-detail`、`colormap.png` |
-| 音效（RPG） | Kenney RPG Audio | Kenney — https://kenney.nl/assets/rpg-audio | **CC0** | `Kenney/Audio/`：`knifeSlice.ogg`、`knifeSlice2.ogg`、`drawKnife1.ogg`、`handleCoins.ogg`、`chop.ogg`、`metalClick.ogg` |
-| 音效（Impact） | Kenney Impact Sounds | Kenney — https://kenney.nl/assets/impact-sounds | **CC0** | `Kenney/Audio/`：`impactPunch_medium_000..004.ogg`、`impactGeneric_light_000..003.ogg`、`impactSoft_medium_000..002.ogg` |
+| 音效（RPG） | Kenney RPG Audio | Kenney — https://kenney.nl/assets/rpg-audio | **CC0** | `Kenney/Audio/`：`handleCoins.ogg`（Victory）、`chop.ogg`（Defeat）、`metalClick.ogg`（UI 點擊） |
+| 音效（Impact） | Kenney Impact Sounds | Kenney — https://kenney.nl/assets/impact-sounds | **CC0** | `Kenney/Audio/`：`impactPunch_medium_000..004.ogg`（命中）、`impactGeneric_light_000..003.ogg`（敵人死亡）、`impactSoft_medium_000..002.ogg`（玩家受擊） |
+| 揮擊／技能 whoosh 音效 | 程序合成（非第三方素材） | 本專案以 Python（numpy）自製：白噪聲 → Chamberlin 帶通濾波、中心頻率 400→1800 Hz 掃描、0.18s 快起慢落包絡，共 3 變體；技能音效重用同 3 檔並以 \~0.7 pitch 播放拉長 | 本專案自製 | `Assets/Audio/Swing/swing_1.wav`、`swing_2.wav`、`swing_3.wav`（swing 群組音量 0.54＝hit 0.9 的 60%、pitch 0.95–1.1） |
 
 其他：UI 文字字型為 TextMeshPro 內建 Essential Resources（LiberationSans SDF，SIL OFL）；粒子特效、技能環、震動與 UI 皆為 Unity 內建系統自製。未使用 Mixamo（維持 repo 可公開）。
 
