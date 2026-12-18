@@ -2,7 +2,7 @@
 
 一個以 **Unity 6（6000.0.58f2）+ URP** 製作的第三人稱 3D 動作 RPG 求職作品集 Demo：單一競技場、三連擊、閃避無敵幀、Q 旋風斬、8 隻敵人分波生成、Victory / Defeat 與重開流程。
 
-> 🎬 **Demo 影片（60–90 秒）**：`[待補：上傳後貼上影片或 GIF 連結]`
+> 🎮 **試玩**：到 [Releases](../../releases) 下載 `RPGDemo-Windows.zip`，解壓執行 `RPGDemo.exe`（操作見下方玩法表）
 >
 > 📊 **Profiler 截圖**：`[待補：Docs/profiler_screenshot.png，於互動 Editor 的 Profiler 視窗擷取]`
 
