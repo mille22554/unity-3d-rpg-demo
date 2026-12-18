@@ -43,6 +43,7 @@ public class GameInput : MonoBehaviour
     [System.NonSerialized] public Vector2 editorLookOverride;
     [System.NonSerialized] public bool editorDodgePressed;
     [System.NonSerialized] public bool editorAttackPressed;
+    [System.NonSerialized] public bool editorSkillPressed;
 #endif
 
     public Vector2 Move
@@ -86,7 +87,16 @@ public class GameInput : MonoBehaviour
             return dodgeAction != null && dodgeAction.WasPressedThisFrame();
         }
     }
-    public bool SkillPressed => skillAction != null && skillAction.WasPressedThisFrame();
+    public bool SkillPressed
+    {
+        get
+        {
+#if UNITY_EDITOR
+            if (editorSkillPressed) { editorSkillPressed = false; return true; }
+#endif
+            return skillAction != null && skillAction.WasPressedThisFrame();
+        }
+    }
     public bool RestartPressed => restartAction != null && restartAction.WasPressedThisFrame();
 
     // 開場鏡頭期間「任意鍵跳過」：鍵盤任一鍵或滑鼠任一鍵

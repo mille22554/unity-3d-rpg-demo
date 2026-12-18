@@ -23,6 +23,7 @@ public static class AnimatorBuilder
         controller.AddParameter("Dodge", AnimatorControllerParameterType.Trigger);
         controller.AddParameter("DodgeDir", AnimatorControllerParameterType.Int);
         controller.AddParameter("Skill", AnimatorControllerParameterType.Trigger);
+        controller.AddParameter("IsSkilling", AnimatorControllerParameterType.Bool);
         controller.AddParameter("Hit", AnimatorControllerParameterType.Trigger);
         controller.AddParameter("Dead", AnimatorControllerParameterType.Trigger);
 
@@ -91,6 +92,22 @@ public static class AnimatorBuilder
             exit.exitTime = 1.0f;
             exit.duration = 0.05f;
         }
+
+        // --- 技能旋風斬（Melee_2H_Attack_Spinning 0.67s 循環，對齊 0.8 秒鎖定）---
+        var skillLockDuration = 0.8f;
+        var skillClip = Clip("Rig_Medium_CombatMelee", "Melee_2H_Attack_Spinning");
+        var skillState = sm.AddState("Skill");
+        skillState.motion = skillClip;
+        skillState.speed = skillClip.length / skillLockDuration;
+        var skillEnter = sm.AddAnyStateTransition(skillState);
+        skillEnter.hasExitTime = false;
+        skillEnter.duration = 0f;
+        skillEnter.canTransitionToSelf = false;
+        skillEnter.AddCondition(AnimatorConditionMode.If, 0f, "Skill");
+        var skillExit = skillState.AddTransition(locoState);
+        skillExit.hasExitTime = false;
+        skillExit.duration = 0.05f;
+        skillExit.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsSkilling");
 
         // --- 受擊（可打斷其他狀態）---
         var hitState = sm.AddState("Hit");

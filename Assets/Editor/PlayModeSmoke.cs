@@ -8,6 +8,7 @@ using UnityEngine;
 public static class PlayModeSmoke
 {
     const string ArmedKey = "smoke.step3.armed";
+
     static int stage;
     static double stageTime;
     static double dodgeStartTime;

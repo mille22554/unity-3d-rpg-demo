@@ -34,10 +34,14 @@ public class PlayerCombat : MonoBehaviour
     [Header("技能")]
     [SerializeField] float skillDamage = 25f;
     [SerializeField] float skillRadius = 3f;
+    [SerializeField] float skillHitDelay = 0.25f;
     [SerializeField] float skillLockDuration = 0.8f;
     [SerializeField] float skillCooldown = 6f;
     [SerializeField] float skillKnockback = 6f;
     [SerializeField] float skillKnockbackDuration = 0.25f;
+    [SerializeField] ParticleSystem skillVfx;
+    [SerializeField] Unity.Cinemachine.CinemachineImpulseSource impulseSource;
+    [SerializeField] float skillImpulseForce = 0.15f;
 
     CharacterController charController;
     Collider[] overlapBuffer = new Collider[24];
@@ -51,11 +55,17 @@ public class PlayerCombat : MonoBehaviour
     float bufferedAttackTime = -999f;
     float graceTimer;
     float skillCooldownTimer;
+    bool isSkilling;
+    bool skillHitApplied;
+    float skillTimer;
 
     public bool IsAttacking => isAttacking;
     public int ComboIndex => comboIndex;
+    public bool IsSkilling => isSkilling;
     public float SkillCooldownRemaining => skillCooldownTimer;
     public bool IsSkillReady => skillCooldownTimer <= 0f;
+    // 揮擊判定幀之後才允許用閃避／技能取消後搖
+    public bool CanDodgeCancel => isAttacking && hitApplied;
     public Vector3 HitCenter => transform.position + Vector3.up * hitHeight + transform.forward * hitCenterOffset;
 
     void Awake()
@@ -85,6 +95,25 @@ public class PlayerCombat : MonoBehaviour
         if (skillCooldownTimer > 0f) skillCooldownTimer -= dt;
 
         if (input == null || health == null) return;
+
+        if (input.SkillPressed)
+            TryCastSkill();
+
+        if (isSkilling)
+        {
+            skillTimer += dt;
+            // 施放後 0.25s 單次範圍結算 + 鏡頭震動
+            if (!skillHitApplied && skillTimer >= skillHitDelay)
+            {
+                skillHitApplied = true;
+                DoSkillHit();
+                if (impulseSource != null)
+                    impulseSource.GenerateImpulseWithForce(skillImpulseForce);
+            }
+            if (skillTimer >= skillLockDuration)
+                EndSkill();
+            return;
+        }
 
         // 攻擊輸入一律先記時間戳（緩衝）
         if (input.AttackPressed && !controller.InputLocked && !controller.IsDodging && health.IsAlive)
@@ -241,14 +270,97 @@ public class PlayerCombat : MonoBehaviour
         }
     }
 
+    // ---- 技能：Q 旋風斬 ----
+    void TryCastSkill()
+    {
+        if (health == null || !health.IsAlive) return;
+        if (controller.InputLocked || controller.IsDodging) return;
+        if (isSkilling || skillCooldownTimer > 0f) return;
+        // 受擊中不可施放（不只檢查 Animator 狀態名稱，避免同幀觸發 Hit 的時序漏洞）
+        if (controller.IsHitStunned) return;
+        if (animator != null && animator.GetCurrentAnimatorStateInfo(0).IsName("Hit")) return;
+        // 連擊判定幀之前不可施放；判定幀之後可施放並取消後搖
+        if (isAttacking && !hitApplied) return;
+        StartSkill();
+    }
+
+    void StartSkill()
+    {
+        isAttacking = false;
+        hitApplied = false;
+        comboIndex = 0;
+        graceTimer = 0f;
+        bufferedAttackTime = -999f;
+        hitThisSwing.Clear();
+
+        isSkilling = true;
+        skillHitApplied = false;
+        skillTimer = 0f;
+        skillCooldownTimer = skillCooldown; // 冷卻從施放起算
+        controller.MovementLocked = true;
+
+        if (skillVfx != null) skillVfx.Play();
+        if (animator != null)
+        {
+            animator.SetBool("IsSkilling", true);
+            animator.SetTrigger("Skill");
+        }
+    }
+
+    void DoSkillHit()
+    {
+        Vector3 center = transform.position + Vector3.up * hitHeight;
+        int count = Physics.OverlapSphereNonAlloc(center, skillRadius, overlapBuffer, enemyMask, QueryTriggerInteraction.Ignore);
+        hitThisSwing.Clear();
+
+        for (int i = 0; i < count; i++)
+        {
+            var col = overlapBuffer[i];
+            if (col == null) continue;
+            var damageable = col.GetComponentInParent<IDamageable>();
+            if (damageable == null || !damageable.IsAlive) continue;
+            if (!hitThisSwing.Add(damageable)) continue;
+
+            Vector3 dir = col.transform.position - transform.position;
+            dir.y = 0f;
+            dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : transform.forward;
+            damageable.TakeDamage(skillDamage, dir, skillKnockback, skillKnockbackDuration);
+        }
+    }
+
+    void EndSkill()
+    {
+        isSkilling = false;
+        controller.MovementLocked = false;
+        if (animator != null)
+            animator.SetBool("IsSkilling", false);
+    }
+
+    // 閃避取消攻擊後搖（僅判定幀之後）
+    public void CancelAttackForDodge()
+    {
+        if (isAttacking && hitApplied)
+            CancelAttack(false);
+    }
+
     // 玩家受擊打斷連擊
     void HandleDamaged()
     {
+        if (isSkilling)
+        {
+            isSkilling = false;
+            if (animator != null) animator.SetBool("IsSkilling", false);
+        }
         CancelAttack(false);
     }
 
     void HandleDied()
     {
+        if (isSkilling)
+        {
+            isSkilling = false;
+            if (animator != null) animator.SetBool("IsSkilling", false);
+        }
         CancelAttack(true);
     }
 

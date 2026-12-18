@@ -7,7 +7,7 @@ using UnityEngine;
 // 匯入設定：動畫 clip 的 loop 旗標、鎖 root、去背名稱對照
 public static class AnimationImportSetup
 {
-    static readonly string[] LoopTakes = { "Idle_A", "Idle_B", "Running_A", "Running_B", "Melee_Blocking" };
+    static readonly string[] LoopTakes = { "Idle_A", "Idle_B", "Running_A", "Running_B", "Melee_Blocking", "Melee_2H_Attack_Spinning" };
 
     // 連擊揮擊幀事件（normalized 0.4；與 attackSpeed 1.7 同步縮放）
     static readonly Dictionary<string, float> HitEventTimes = new Dictionary<string, float>

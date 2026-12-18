@@ -1,9 +1,11 @@
+using System.IO;
 using System.Linq;
 using Unity.Cinemachine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 // 步驟 2：把玩家（Knight + CharacterController + GameInput + PlayerController）
 // 與 Cinemachine 3.x 軌道相機加入 Arena 場景
@@ -88,6 +90,19 @@ public static class PlayerSceneBuilder
 
         var relay = knight.AddComponent<PlayerAnimationEvents>();
         SetField(relay, "combat", combat);
+        SetField(controller, "combat", combat);
+
+        // --- 技能特效（粒子環）與鏡頭震動來源 ---
+        var skillVfx = BuildSkillVfx(player.transform);
+        SetField(combat, "skillVfx", skillVfx);
+
+        var impulse = player.AddComponent<CinemachineImpulseSource>();
+        impulse.DefaultVelocity = new Vector3(-0.6f, 1f, 0f);
+        impulse.ImpulseDefinition.ImpulseType = CinemachineImpulseDefinition.ImpulseTypes.Uniform;
+        impulse.ImpulseDefinition.ImpulseShape = CinemachineImpulseDefinition.ImpulseShapes.Recoil;
+        impulse.ImpulseDefinition.ImpulseDuration = 0.25f;
+        impulse.ImpulseDefinition.ImpulseChannel = 1;
+        SetField(combat, "impulseSource", impulse);
 
         var camTarget = new GameObject("CameraTarget");
         camTarget.transform.SetParent(player.transform, false);
@@ -125,21 +140,96 @@ public static class PlayerSceneBuilder
         SetField(cameraCtl, "orbital", orbital);
         SetField(cameraCtl, "input", gameInput);
 
-        BuildTestEnemy();
+        // 鏡頭震動監聽（Channel 1 對應衝擊來源）
+        var listener = rig.AddComponent<CinemachineImpulseListener>();
+        listener.ChannelMask = 1;
+        listener.Gain = 1f;
+
+        BuildTestEnemy("TestEnemy", new Vector3(0f, 0f, -6f));
+        BuildTestEnemy("TestEnemyOuter", new Vector3(4.5f, 0f, -6f));
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log("[PlayerSceneBuilder] player+camera saved to " + ScenePath);
     }
 
-    // 步驟 4 驗證用臨時靶（步驟 6 建正式敵人 prefab 時移除）：Barbarian + Health 40 + 膠囊碰撞體
-    static void BuildTestEnemy()
+    // 技能粒子環：環狀發射、0.4 秒消散（掛在玩家底下，不需 Instantiate）
+    static ParticleSystem BuildSkillVfx(Transform parent)
     {
-        var old = GameObject.Find("TestEnemy");
+        var old = parent.Find("SkillVfx");
+        if (old != null) Object.DestroyImmediate(old.gameObject);
+
+        var go = new GameObject("SkillVfx");
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+        var main = ps.main;
+        main.duration = 0.4f;
+        main.loop = false;
+        main.playOnAwake = false;
+        main.startLifetime = 0.4f;
+        main.startSpeed = 0f;
+        main.startSize = 0.28f;
+        main.maxParticles = 128;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+        var emission = ps.emission;
+        emission.enabled = true;
+        emission.rateOverTime = 0f;
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 64) });
+
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Circle;
+        shape.rotation = new Vector3(90f, 0f, 0f); // 平放於 XZ 平面
+        shape.radius = 2.6f;
+        shape.radiusThickness = 0f;                // 只在圓周發射
+
+        var colorOverLifetime = ps.colorOverLifetime;
+        colorOverLifetime.enabled = true;
+        var grad = new Gradient();
+        grad.SetKeys(
+            new[]
+            {
+                new GradientColorKey(new Color(0.45f, 0.9f, 1f), 0f),
+                new GradientColorKey(new Color(0.8f, 0.95f, 1f), 1f),
+            },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+        colorOverLifetime.color = new ParticleSystem.MinMaxGradient(grad);
+
+        var renderer = go.GetComponent<ParticleSystemRenderer>();
+        renderer.material = CreateOrLoadVfxMaterial();
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        return ps;
+    }
+
+    static Material CreateOrLoadVfxMaterial()
+    {
+        string path = "Assets/Art/SkillVfx.mat";
+        var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (existing != null) return existing;
+
+        Directory.CreateDirectory("Assets/Art");
+        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        var mat = new Material(shader);
+        mat.SetColor("_BaseColor", new Color(0.45f, 0.9f, 1f, 1f));
+        mat.EnableKeyword("_EMISSION");
+        mat.SetColor("_EmissionColor", new Color(0.45f, 0.9f, 1f) * 2f);
+        AssetDatabase.CreateAsset(mat, path);
+        return mat;
+    }
+
+    // 步驟 4/5 驗證用臨時靶（步驟 6 建正式敵人 prefab 時移除）：Barbarian + Health 40 + 膠囊碰撞體
+    static void BuildTestEnemy(string enemyName, Vector3 position)
+    {
+        var old = GameObject.Find(enemyName);
         if (old != null) Object.DestroyImmediate(old);
 
-        var enemy = new GameObject("TestEnemy");
-        enemy.transform.position = new Vector3(0f, 0f, -6f);
+        var enemy = new GameObject(enemyName);
+        enemy.transform.position = position;
         enemy.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
         enemy.layer = 7; // Enemy layer
 

@@ -13,16 +13,19 @@ public class PlayerController : MonoBehaviour
     [SerializeField] float dodgeSpeed = 12f;
     [SerializeField] float dodgeDuration = 0.35f;
     [SerializeField] float dodgeCooldown = 0.8f;   // 閃避結束後起算
+    [SerializeField] float hitStunDuration = 0.6f; // 受擊中（技能不可施放）
 
     [Header("參照")]
     [SerializeField] GameInput input;
     [SerializeField] Transform cameraTransform;
     [SerializeField] Animator animator;
     [SerializeField] Health health;
+    [SerializeField] PlayerCombat combat;
 
     CharacterController controller;
     float dodgeTimer;
     float dodgeCooldownTimer;
+    float hitStunTimer;
     Vector3 dodgeDir;
     float verticalVelocity;
 
@@ -31,9 +34,12 @@ public class PlayerController : MonoBehaviour
     // 由 PlayerCombat 在攻擊、技能期間鎖移動
     public bool MovementLocked { get; set; }
     public bool IsDodging { get; private set; }
+    public bool IsHitStunned => hitStunTimer > 0f;
     // 閃避全程無敵幀
     public bool IsInvulnerable => IsDodging;
-    public bool IsDodgeReady => !IsDodging && dodgeCooldownTimer <= 0f && !MovementLocked && !InputLocked;
+    // 連擊判定幀之後允許用閃避取消後搖
+    public bool IsDodgeReady => !IsDodging && dodgeCooldownTimer <= 0f && !InputLocked
+        && (!MovementLocked || (combat != null && combat.CanDodgeCancel));
     public float DodgeCooldownRemaining => dodgeCooldownTimer;
     public Vector3 PlanarVelocity { get; private set; }
     public float CurrentSpeed => PlanarVelocity.magnitude;
@@ -63,6 +69,7 @@ public class PlayerController : MonoBehaviour
     void Update()
     {
         float dt = Time.deltaTime;
+        if (hitStunTimer > 0f) hitStunTimer -= dt;
 
         // 冷卻只在閃避結束後倒數
         if (!IsDodging && dodgeCooldownTimer > 0f)
@@ -122,6 +129,9 @@ public class PlayerController : MonoBehaviour
 
     void StartDodge()
     {
+        // 攻擊判定幀之後：閃避可取消攻擊後搖
+        if (combat != null) combat.CancelAttackForDodge();
+
         Vector3 dir = CameraRelativeDirection(input.Move);
         if (dir.sqrMagnitude < 0.01f)
             dir = transform.forward;
@@ -173,12 +183,15 @@ public class PlayerController : MonoBehaviour
 
     void HandleDamaged()
     {
+        if (health.IsAlive)
+            hitStunTimer = hitStunDuration;
         if (animator != null && health.IsAlive)
             animator.SetTrigger("Hit");
     }
 
     void HandleDied()
     {
+        hitStunTimer = 0f;
         InputLocked = true;
         MovementLocked = true;
         PlanarVelocity = Vector3.zero;
