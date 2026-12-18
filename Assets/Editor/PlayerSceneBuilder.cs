@@ -1,3 +1,4 @@
+using System.Linq;
 using Unity.Cinemachine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -41,19 +42,33 @@ public static class PlayerSceneBuilder
         cc.center = new Vector3(0f, 0.9f, 0f);
         cc.stepOffset = 0.3f;
         cc.slopeLimit = 45f;
+        cc.skinWidth = 0.02f;
 
         var gameInput = player.AddComponent<GameInput>();
         SetField(gameInput, "actions", actions);
 
+        var health = player.AddComponent<Health>();
+        SetField(health, "maxHealth", 100f);
+
         var controller = player.AddComponent<PlayerController>();
         SetField(controller, "input", gameInput);
         SetField(controller, "cameraTransform", Camera.main != null ? Camera.main.transform : null);
+        SetField(controller, "health", health);
 
         var knight = (GameObject)PrefabUtility.InstantiatePrefab(
             AssetDatabase.LoadAssetAtPath<GameObject>(KnightPath), player.transform);
         knight.name = "Knight";
         knight.transform.localPosition = Vector3.zero;
         knight.transform.localRotation = Quaternion.identity;
+
+        // Generic 骨架動畫：Animator 掛在角色模型根（與動畫 FBX 的根一致）
+        var animator = knight.GetComponent<Animator>();
+        if (animator == null) animator = knight.AddComponent<Animator>();
+        animator.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Animations/PlayerAnimator.controller");
+        animator.avatar = AssetDatabase.LoadAllAssetsAtPath(KnightPath).OfType<Avatar>().FirstOrDefault();
+        animator.applyRootMotion = false;
+        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        SetField(controller, "animator", animator);
 
         var camTarget = new GameObject("CameraTarget");
         camTarget.transform.SetParent(player.transform, false);
@@ -107,6 +122,19 @@ public static class PlayerSceneBuilder
             return;
         }
         prop.objectReferenceValue = value;
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    static void SetField(Object obj, string fieldName, float value)
+    {
+        var so = new SerializedObject(obj);
+        var prop = so.FindProperty(fieldName);
+        if (prop == null)
+        {
+            Debug.LogError($"[PlayerSceneBuilder] 找不到欄位 {obj.GetType().Name}.{fieldName}");
+            return;
+        }
+        prop.floatValue = value;
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 }

@@ -30,7 +30,9 @@ public class ThirdPersonCamera : MonoBehaviour
         Vector2 look = input.Look;
         if (look.sqrMagnitude <= 0f) return;
 
-        orbital.HorizontalAxis.Value += look.x * lookSensitivity;
+        // 水平軸環繞至 [-180, 180]，避免長期累積無界
+        float horizontal = orbital.HorizontalAxis.Value + look.x * lookSensitivity;
+        orbital.HorizontalAxis.Value = Mathf.Repeat(horizontal + 180f, 360f) - 180f;
         orbital.VerticalAxis.Value = Mathf.Clamp(
             orbital.VerticalAxis.Value - look.y * lookSensitivity, minPitch, maxPitch);
     }

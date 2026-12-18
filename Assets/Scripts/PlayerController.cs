@@ -17,6 +17,8 @@ public class PlayerController : MonoBehaviour
     [Header("參照")]
     [SerializeField] GameInput input;
     [SerializeField] Transform cameraTransform;
+    [SerializeField] Animator animator;
+    [SerializeField] Health health;
 
     CharacterController controller;
     float dodgeTimer;
@@ -32,14 +34,30 @@ public class PlayerController : MonoBehaviour
     // 閃避全程無敵幀
     public bool IsInvulnerable => IsDodging;
     public bool IsDodgeReady => !IsDodging && dodgeCooldownTimer <= 0f && !MovementLocked && !InputLocked;
+    public float DodgeCooldownRemaining => dodgeCooldownTimer;
     public Vector3 PlanarVelocity { get; private set; }
     public float CurrentSpeed => PlanarVelocity.magnitude;
+    public Health Health => health;
 
     void Awake()
     {
         controller = GetComponent<CharacterController>();
         if (cameraTransform == null && Camera.main != null)
             cameraTransform = Camera.main.transform;
+        if (health != null)
+        {
+            health.OnDamaged += HandleDamaged;
+            health.OnDied += HandleDied;
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (health != null)
+        {
+            health.OnDamaged -= HandleDamaged;
+            health.OnDied -= HandleDied;
+        }
     }
 
     void Update()
@@ -66,6 +84,9 @@ public class PlayerController : MonoBehaviour
 
         Vector3 motion = PlanarVelocity * dt + Vector3.up * (verticalVelocity * dt);
         controller.Move(motion);
+
+        if (animator != null)
+            animator.SetFloat("Speed", InputLocked ? 0f : CurrentSpeed);
     }
 
     void TickMove(float dt)
@@ -88,13 +109,14 @@ public class PlayerController : MonoBehaviour
     {
         dodgeTimer -= dt;
         PlanarVelocity = dodgeDir * dodgeSpeed;
-        transform.rotation = RotateToward(transform.rotation, dodgeDir, dt);
+        // 閃避期間不轉向，讓四方向動畫（前後左右）依原本朝向播放
 
         if (dodgeTimer <= 0f)
         {
             IsDodging = false;
             PlanarVelocity = Vector3.zero;
             dodgeCooldownTimer = dodgeCooldown;
+            if (health != null) health.Invulnerable = false;
         }
     }
 
@@ -106,8 +128,22 @@ public class PlayerController : MonoBehaviour
         dodgeDir = dir.normalized;
         IsDodging = true;
         dodgeTimer = dodgeDuration;
-        // 讓角色立刻面向閃避方向
-        transform.rotation = Quaternion.LookRotation(dodgeDir, Vector3.up);
+        if (health != null) health.Invulnerable = true;
+
+        if (animator != null)
+        {
+            animator.SetInteger("DodgeDir", ComputeDodgeDirIndex(dodgeDir));
+            animator.SetTrigger("Dodge");
+        }
+    }
+
+    // 相對角色朝向選動畫：0=前 1=後 2=左 3=右
+    int ComputeDodgeDirIndex(Vector3 worldDir)
+    {
+        Vector3 local = transform.InverseTransformDirection(worldDir);
+        if (Mathf.Abs(local.z) >= Mathf.Abs(local.x))
+            return local.z >= 0f ? 0 : 1;
+        return local.x >= 0f ? 3 : 2;
     }
 
     // 將輸入向量轉成相機相對的世界方向（XZ 平面）
@@ -135,7 +171,25 @@ public class PlayerController : MonoBehaviour
         return Quaternion.RotateTowards(current, target, turnSpeedDegPerSec * dt);
     }
 
-    // 重開場景時用不到，但保留給外部讀取（例如擊退、技能位移）
+    void HandleDamaged()
+    {
+        if (animator != null && health.IsAlive)
+            animator.SetTrigger("Hit");
+    }
+
+    void HandleDied()
+    {
+        InputLocked = true;
+        MovementLocked = true;
+        PlanarVelocity = Vector3.zero;
+        IsDodging = false;
+        if (animator != null)
+        {
+            animator.SetFloat("Speed", 0f);
+            animator.SetTrigger("Dead");
+        }
+    }
+
     public void Teleport(Vector3 position)
     {
         controller.enabled = false;

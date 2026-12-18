@@ -1,0 +1,103 @@
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+
+// 步驟 3：建立玩家 Animator Controller（Locomotion Blend Tree + 四方向閃避 + Hit / Dead）
+public static class AnimatorBuilder
+{
+    const string ControllerPath = "Assets/Animations/PlayerAnimator.controller";
+    const string AnimDir = "Assets/ThirdParty/KayKit/Animations/";
+    const float DodgeDuration = 0.35f; // 對齊 PlayerController.dodgeDuration 預設值
+
+    public static void Build()
+    {
+        System.IO.Directory.CreateDirectory("Assets/Animations");
+        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath) != null)
+            AssetDatabase.DeleteAsset(ControllerPath);
+
+        var controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+        controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
+        controller.AddParameter("Attack", AnimatorControllerParameterType.Trigger);
+        controller.AddParameter("AttackIndex", AnimatorControllerParameterType.Int);
+        controller.AddParameter("Dodge", AnimatorControllerParameterType.Trigger);
+        controller.AddParameter("DodgeDir", AnimatorControllerParameterType.Int);
+        controller.AddParameter("Skill", AnimatorControllerParameterType.Trigger);
+        controller.AddParameter("Hit", AnimatorControllerParameterType.Trigger);
+        controller.AddParameter("Dead", AnimatorControllerParameterType.Trigger);
+
+        var sm = controller.layers[0].stateMachine;
+
+        // --- Locomotion Blend Tree (Idle -> Run) ---
+        var locoState = controller.CreateBlendTreeInController("Locomotion", out BlendTree locoTree, 0);
+        locoTree.blendType = BlendTreeType.Simple1D;
+        locoTree.blendParameter = "Speed";
+        locoTree.useAutomaticThresholds = false;
+        locoTree.AddChild(Clip("Rig_Medium_General", "Idle_A"), 0f);
+        locoTree.AddChild(Clip("Rig_Medium_MovementBasic", "Running_A"), 3.5f);
+        sm.defaultState = locoState;
+
+        // --- 四方向閃避 ---
+        var dodgeClips = new (string state, string clip, int dir)[]
+        {
+            ("Dodge_F", "Dodge_Forward", 0),
+            ("Dodge_B", "Dodge_Backward", 1),
+            ("Dodge_L", "Dodge_Left", 2),
+            ("Dodge_R", "Dodge_Right", 3),
+        };
+        foreach (var d in dodgeClips)
+        {
+            var clip = Clip("Rig_Medium_MovementAdvanced", d.clip);
+            var st = sm.AddState(d.state);
+            st.motion = clip;
+            // 播放速度對齊 0.35 秒閃避持續時間
+            st.speed = clip.length / DodgeDuration;
+
+            var enter = sm.AddAnyStateTransition(st);
+            enter.hasExitTime = false;
+            enter.duration = 0f;
+            enter.canTransitionToSelf = false;
+            enter.AddCondition(AnimatorConditionMode.If, 0f, "Dodge");
+            enter.AddCondition(AnimatorConditionMode.Equals, d.dir, "DodgeDir");
+
+            var exit = st.AddTransition(locoState);
+            exit.hasExitTime = true;
+            exit.exitTime = 0.95f;
+            exit.duration = 0.05f;
+        }
+
+        // --- 受擊（可打斷其他狀態）---
+        var hitState = sm.AddState("Hit");
+        hitState.motion = Clip("Rig_Medium_General", "Hit_A");
+        var hitEnter = sm.AddAnyStateTransition(hitState);
+        hitEnter.hasExitTime = false;
+        hitEnter.duration = 0f;
+        hitEnter.canTransitionToSelf = false;
+        hitEnter.AddCondition(AnimatorConditionMode.If, 0f, "Hit");
+        var hitExit = hitState.AddTransition(locoState);
+        hitExit.hasExitTime = true;
+        hitExit.exitTime = 0.85f;
+        hitExit.duration = 0.1f;
+
+        // --- 死亡（終態，不返回）---
+        var deadState = sm.AddState("Dead");
+        deadState.motion = Clip("Rig_Medium_General", "Death_A");
+        var deadEnter = sm.AddAnyStateTransition(deadState);
+        deadEnter.hasExitTime = false;
+        deadEnter.duration = 0f;
+        deadEnter.canTransitionToSelf = false;
+        deadEnter.AddCondition(AnimatorConditionMode.If, 0f, "Dead");
+
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[AnimatorBuilder] created " + ControllerPath);
+    }
+
+    static AnimationClip Clip(string fbxName, string clipName)
+    {
+        string path = AnimDir + fbxName + ".fbx";
+        var clip = AssetDatabase.LoadAllAssetRepresentationsAtPath(path).OfType<AnimationClip>().FirstOrDefault(c => c.name == clipName);
+        if (clip == null) Debug.LogError($"[AnimatorBuilder] 找不到 clip {clipName} in {path}");
+        return clip;
+    }
+}

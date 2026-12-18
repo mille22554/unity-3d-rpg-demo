@@ -86,8 +86,8 @@ public static class ArenaSceneBuilder
         var ground = new GameObject("GroundCollider");
         ground.transform.SetParent(root.transform, false);
         var groundBox = ground.AddComponent<BoxCollider>();
-        groundBox.center = new Vector3(0f, -0.1f, 0f);
-        groundBox.size = new Vector3(HalfTiles * 2 * TileSize, 0.2f, HalfTiles * 2 * TileSize);
+        groundBox.center = new Vector3(0f, -0.12f, 0f);
+        groundBox.size = new Vector3(HalfTiles * 2 * TileSize, 0.2f, HalfTiles * 2 * TileSize); // 頂面 y=-0.02（配合 CharacterController skinWidth）
 
         // 地板 8x8
         var floorRoot = new GameObject("Floor");
@@ -99,6 +99,8 @@ public static class ArenaSceneBuilder
                 bool detail = (i == 2 || i == 5) && (j == 2 || j == 5);
                 var tile = SpawnModel(floorRoot.transform, detail ? "template-floor-detail" : "template-floor",
                     new Vector3(-14f + i * TileSize, 0f, -14f + j * TileSize), Quaternion.identity);
+                // 地板不投影，避免平面自體陰影條紋
+                tile.GetComponentInChildren<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
                 MarkStatic(tile);
             }
         }

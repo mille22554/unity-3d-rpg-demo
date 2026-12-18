@@ -58,6 +58,18 @@ public static class DevTools
         Debug.Log("[DevTools] inspect\n" + sb);
     }
 
+    static void RenderToFile(Camera cam, RenderTexture rt, Texture2D tex, string path)
+    {
+        cam.targetTexture = rt;
+        cam.Render();
+        RenderTexture.active = rt;
+        tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+        tex.Apply();
+        RenderTexture.active = null;
+        cam.targetTexture = null;
+        System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+    }
+
     // 用場景主相機輸出預覽圖（驗證場景外觀）
     public static void RenderArenaPreview()
     {
@@ -77,7 +89,6 @@ public static class DevTools
         string outPath = System.IO.Path.Combine(outDir, "arena_preview.png");
         System.IO.File.WriteAllBytes(outPath, tex.EncodeToPNG());
         Debug.Log("[DevTools] preview saved " + outPath);
-
         // 俯視圖驗證牆角閉合
         var topGo = new GameObject("TopCam");
         var topCam = topGo.AddComponent<Camera>();
@@ -95,8 +106,19 @@ public static class DevTools
         string topPath = System.IO.Path.Combine(outDir, "arena_top.png");
         System.IO.File.WriteAllBytes(topPath, tex.EncodeToPNG());
         Object.DestroyImmediate(topGo);
+        Debug.Log("[DevTools] top saved " + topPath);
+
+        // 地板陰影除錯
+        var floorTiles = GameObject.Find("Floor").GetComponentsInChildren<Renderer>();
+        Debug.Log($"[DevTools] floorCasters count={floorTiles.Length} first={floorTiles[0].shadowCastingMode} flags0={GameObjectUtility.GetStaticEditorFlags(floorTiles[0].gameObject)}");
+        var cam2 = GameObject.Find("Main Camera").GetComponent<Camera>();
+        cam2.transform.position = new Vector3(0f, 8f, -14f);
+        cam2.transform.rotation = Quaternion.Euler(24f, 0f, 0f);
+        RenderToFile(cam2, rt, tex, System.IO.Path.Combine(outDir, "dbg_before.png"));
+        foreach (var r in floorTiles) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        RenderToFile(cam2, rt, tex, System.IO.Path.Combine(outDir, "dbg_after.png"));
         Object.DestroyImmediate(tex);
         Object.DestroyImmediate(rt);
-        Debug.Log("[DevTools] top saved " + topPath);
+        Debug.Log("[DevTools] floor debug images saved");
     }
 }
