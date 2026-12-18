@@ -21,6 +21,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] Animator animator;
     [SerializeField] Health health;
     [SerializeField] PlayerCombat combat;
+    [SerializeField] HitFlash hitFlash;
 
     CharacterController controller;
     float dodgeTimer;
@@ -185,6 +186,8 @@ public class PlayerController : MonoBehaviour
     {
         if (health.IsAlive)
             hitStunTimer = hitStunDuration;
+        if (hitFlash != null && health.IsAlive)
+            hitFlash.FlashWhite(0.08f);
         if (animator != null && health.IsAlive)
             animator.SetTrigger("Hit");
     }

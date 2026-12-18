@@ -355,7 +355,13 @@ public class EnemyAI : MonoBehaviour
     void HandleDamaged()
     {
         if (state == EnemyState.Dead || state == EnemyState.Spawn) return;
-        if (health == null || !health.IsAlive) return; // 致命傷交給 HandleDied
+        if (health == null) return;
+        if (!health.IsAlive)
+        {
+            // 致命傷：只閃白，其餘交給 HandleDied
+            if (hitFlash != null) hitFlash.FlashWhite(0.08f);
+            return;
+        }
 
         // 套用 Health 帶來的擊退資訊
         if (health.LastKnockbackForce > 0f)
@@ -373,6 +379,8 @@ public class EnemyAI : MonoBehaviour
             cooldownTimer = interruptedCooldown;
 
         ClearWindupVisual();
+        // 受擊閃白 0.08s（先清脈動底色，再閃白；結束後回到黑色，不殘留）
+        if (hitFlash != null) hitFlash.FlashWhite(0.08f);
         state = EnemyState.HitStun;
         stateTimer = hitStunDuration;
         if (animator != null)
@@ -388,6 +396,7 @@ public class EnemyAI : MonoBehaviour
         stateTimer = 0f;
         knockTimer = 0f;
         ClearWindupVisual();
+        if (hitFlash != null) hitFlash.FlashWhite(0.08f);
         if (animator != null)
         {
             animator.ResetTrigger("Hit");
@@ -395,6 +404,7 @@ public class EnemyAI : MonoBehaviour
             animator.SetTrigger("Dead");
         }
         if (controller != null) controller.enabled = false;
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayEnemyDeath();
         if (spawner != null) spawner.NotifyEnemyDied(this);
     }
 }

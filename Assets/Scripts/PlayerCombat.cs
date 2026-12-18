@@ -178,6 +178,7 @@ public class PlayerCombat : MonoBehaviour
             ? attackClips[index].length / attackSpeed
             : 0.6f;
         controller.MovementLocked = true;
+        if (AudioManager.Instance != null) AudioManager.Instance.PlaySwing();
 
         ApplySoftAim();
 
@@ -267,7 +268,11 @@ public class PlayerCombat : MonoBehaviour
             Vector3 dir = col.transform.position - transform.position;
             dir.y = 0f;
             dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : transform.forward;
-            damageable.TakeDamage(damage, dir, knockback, thirdHitKnockbackDuration);
+            if (damageable.TakeDamage(damage, dir, knockback, thirdHitKnockbackDuration))
+            {
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayHit();
+                if (HitSparkPool.Instance != null) HitSparkPool.Instance.PlayAt(col.bounds.center);
+            }
         }
     }
 
@@ -301,6 +306,7 @@ public class PlayerCombat : MonoBehaviour
         controller.MovementLocked = true;
 
         if (skillVfx != null) skillVfx.Play();
+        if (AudioManager.Instance != null) AudioManager.Instance.PlaySkill();
         if (animator != null)
         {
             animator.SetBool("IsSkilling", true);
@@ -325,7 +331,11 @@ public class PlayerCombat : MonoBehaviour
             Vector3 dir = col.transform.position - transform.position;
             dir.y = 0f;
             dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : transform.forward;
-            damageable.TakeDamage(skillDamage, dir, skillKnockback, skillKnockbackDuration);
+            if (damageable.TakeDamage(skillDamage, dir, skillKnockback, skillKnockbackDuration))
+            {
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayHit();
+                if (HitSparkPool.Instance != null) HitSparkPool.Instance.PlayAt(col.bounds.center);
+            }
         }
     }
 

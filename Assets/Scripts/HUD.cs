@@ -32,6 +32,8 @@ public class HUD : MonoBehaviour
         "WASD  Move      Mouse  Camera\nLMB  Attack      Shift  Dodge      Q  Skill\n\nPress any key to skip";
 
     GamePhase lastPhase = (GamePhase)(-1);
+    int lastSkillTenths = -1;
+    string[] tenthsText; // 預先配置冷卻秒數字串（避免每幀字串配置）
 
     // 提供測試讀取
     public float HealthFillAmount => healthFill != null ? healthFill.fillAmount : -1f;
@@ -46,6 +48,10 @@ public class HUD : MonoBehaviour
 
     void Start()
     {
+        tenthsText = new string[101];
+        tenthsText[0] = "";
+        for (int i = 1; i < tenthsText.Length; i++) tenthsText[i] = (i / 10f).ToString("0.0");
+
         if (gameManager != null)
         {
             gameManager.OnKillsChanged += HandleKills;
@@ -55,7 +61,10 @@ public class HUD : MonoBehaviour
         if (playerHealth != null)
             playerHealth.OnHealthChanged += HandleHealth;
         if (restartButton != null && gameManager != null)
+        {
             restartButton.onClick.AddListener(gameManager.RestartGame);
+            restartButton.onClick.AddListener(PlayUiClick);
+        }
 
         ApplyHealth(playerHealth != null ? playerHealth.CurrentHealth : 100f,
             playerHealth != null ? playerHealth.MaxHealth : 100f);
@@ -75,7 +84,15 @@ public class HUD : MonoBehaviour
         if (playerHealth != null)
             playerHealth.OnHealthChanged -= HandleHealth;
         if (restartButton != null && gameManager != null)
+        {
             restartButton.onClick.RemoveListener(gameManager.RestartGame);
+            restartButton.onClick.RemoveListener(PlayUiClick);
+        }
+    }
+
+    void PlayUiClick()
+    {
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayUiClick();
     }
 
     void Update()
@@ -91,7 +108,14 @@ public class HUD : MonoBehaviour
             float fill = total > 0f ? Mathf.Clamp01(remaining / total) : 0f;
             if (skillCooldownFill != null) skillCooldownFill.fillAmount = fill;
             if (skillCooldownText != null)
-                skillCooldownText.text = remaining > 0.05f ? remaining.ToString("0.0") : "";
+            {
+                int tenths = remaining > 0.05f ? Mathf.Clamp(Mathf.CeilToInt(remaining * 10f), 0, tenthsText.Length - 1) : 0;
+                if (tenths != lastSkillTenths)
+                {
+                    lastSkillTenths = tenths;
+                    skillCooldownText.text = tenthsText[tenths];
+                }
+            }
         }
     }
 
