@@ -9864,30 +9864,25 @@ MonoBehaviour:
   - {fileID: 246457997}
   swing:
     clips:
-    - {fileID: 8300000, guid: 90c8bb70ff572e44c89e95447b482488, type: 3}
-    - {fileID: 8300000, guid: 3e06130a8984e8a40a68189b74c87cc9, type: 3}
-    - {fileID: 8300000, guid: 96a6a9b34cf42ca40ae3e062bba19159, type: 3}
+    - {fileID: 8300000, guid: b7be9edf723ec1945b553b3fc071cb6e, type: 3}
     volume: 0.54
     pitchMin: 0.95
-    pitchMax: 1.1
+    pitchMax: 1.08
   hit:
     clips:
-    - {fileID: 8300000, guid: 1521ddcff8ab4134bba88c39aede55c0, type: 3}
-    - {fileID: 8300000, guid: 83f98f35bbbe7b84da911c33d8e04416, type: 3}
-    - {fileID: 8300000, guid: bfe62521de1956441afa2e45ee599480, type: 3}
-    - {fileID: 8300000, guid: 0c96b49989b79174893f5ae518177831, type: 3}
-    - {fileID: 8300000, guid: 9828b9aaadf047a45a99e2cf8aae4c76, type: 3}
+    - {fileID: 8300000, guid: cb050b5b559119548a639da88f3b2865, type: 3}
+    - {fileID: 8300000, guid: cb050b5b559119548a639da88f3b2865, type: 3}
+    - {fileID: 8300000, guid: cb050b5b559119548a639da88f3b2865, type: 3}
+    - {fileID: 8300000, guid: f12077d7633a1ac4ba4a0f2be1fdb9b0, type: 3}
     volume: 0.9
     pitchMin: 0.95
     pitchMax: 1.08
   playerHurt:
     clips:
-    - {fileID: 8300000, guid: 909738cbd64b467408c3629b540fbcb0, type: 3}
-    - {fileID: 8300000, guid: 0f70db2113a075e42875ad9ad8f860a5, type: 3}
-    - {fileID: 8300000, guid: 50d7724992a667c43b29bd79df6fa9b9, type: 3}
+    - {fileID: 8300000, guid: c72d0d30497b6b64ba1a1a2ae2d40690, type: 3}
     volume: 0.9
-    pitchMin: 0.8
-    pitchMax: 0.9
+    pitchMin: 0.85
+    pitchMax: 0.95
   enemyDeath:
     clips:
     - {fileID: 8300000, guid: b8665f9a0fc457545bd4c92d2747a7ff, type: 3}
@@ -9899,12 +9894,10 @@ MonoBehaviour:
     pitchMax: 0.75
   skill:
     clips:
-    - {fileID: 8300000, guid: 90c8bb70ff572e44c89e95447b482488, type: 3}
-    - {fileID: 8300000, guid: 3e06130a8984e8a40a68189b74c87cc9, type: 3}
-    - {fileID: 8300000, guid: 96a6a9b34cf42ca40ae3e062bba19159, type: 3}
+    - {fileID: 8300000, guid: b7be9edf723ec1945b553b3fc071cb6e, type: 3}
     volume: 0.9
-    pitchMin: 0.68
-    pitchMax: 0.74
+    pitchMin: 0.75
+    pitchMax: 0.75
   victory:
     clips:
     - {fileID: 8300000, guid: feb374ebf96aecd428629138f0dee8ae, type: 3}

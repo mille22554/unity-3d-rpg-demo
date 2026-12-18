@@ -2,11 +2,13 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// 步驟 11：揮擊/技能音效改用程序合成 whoosh（Assets/Audio/Swing/swing_1..3.wav）
+// 步驟 12：戰鬥音效改用 SpritePilot Combat（CC0）素材
+// swing=sword-swing（pitch 0.95–1.08）；skill=sword-swing（pitch 0.75）；
+// hit=armor-hit 為主 + punch 為輔（隨機）；playerHurt=kick（低 pitch 悶一點）
 public static class SwingAudioSetup
 {
     const string ScenePath = "Assets/Scenes/Arena.unity";
-    const string SwingDir = "Assets/Audio/Swing/";
+    const string Dir = "Assets/ThirdParty/SpritePilot/Combat/";
 
     public static void Build()
     {
@@ -14,20 +16,22 @@ public static class SwingAudioSetup
         var am = GameObject.Find("AudioManager").GetComponent<AudioManager>();
         var so = new SerializedObject(am);
 
-        var clips = new[]
-        {
-            Load("swing_1.wav"),
-            Load("swing_2.wav"),
-            Load("swing_3.wav"),
-        };
+        var swordSwing = Load("sword-swing.ogg");
+        var armorHit = Load("armor-hit.ogg");
+        var punch = Load("punch.ogg");
+        var kick = Load("kick.ogg");
 
-        // 揮擊：whoosh，音量約命中（0.9）的 60% = 0.54，pitch 0.95–1.1
-        SetGroup(so, "swing", clips, 0.54f, 0.95f, 1.1f);
-        // 技能：同一 whoosh 低 pitch 版（~0.7，時長自然拉長約 1.4 倍）
-        SetGroup(so, "skill", clips, 0.9f, 0.68f, 0.74f);
+        // 揮擊：Sword swing，pitch 隨機 0.95–1.08
+        SetGroup(so, "swing", new[] { swordSwing }, 0.54f, 0.95f, 1.08f);
+        // 技能：同檔 Sword swing，pitch 0.75
+        SetGroup(so, "skill", new[] { swordSwing }, 0.9f, 0.75f, 0.75f);
+        // 命中：Armor hit 為主（3 份）、Punch 為輔（1 份）隨機
+        SetGroup(so, "hit", new[] { armorHit, armorHit, armorHit, punch }, 0.9f, 0.95f, 1.08f);
+        // 玩家受擊：Kick（低 pitch 悶一點）
+        SetGroup(so, "playerHurt", new[] { kick }, 0.9f, 0.85f, 0.95f);
+
         so.ApplyModifiedPropertiesWithoutUndo();
 
-        // 驗證寫入
         var so2 = new SerializedObject(am);
         string Names(string prefix)
         {
@@ -40,19 +44,20 @@ public static class SwingAudioSetup
             }
             return string.Join(",", arr);
         }
-        Debug.Log($"[SwingAudioSetup] swing=[{Names("swing")}] vol={so2.FindProperty("swing.volume").floatValue} pitch={so2.FindProperty("swing.pitchMin").floatValue}-{so2.FindProperty("swing.pitchMax").floatValue}");
-        Debug.Log($"[SwingAudioSetup] skill=[{Names("skill")}] vol={so2.FindProperty("skill.volume").floatValue} pitch={so2.FindProperty("skill.pitchMin").floatValue}-{so2.FindProperty("skill.pitchMax").floatValue}");
-        Debug.Log($"[SwingAudioSetup] hit vol={so2.FindProperty("hit.volume").floatValue} (swing/hit={(so2.FindProperty("swing.volume").floatValue / Mathf.Max(0.0001f, so2.FindProperty("hit.volume").floatValue)):0.00})");
+        foreach (var g in new[] { "swing", "skill", "hit", "playerHurt", "enemyDeath", "victory", "defeat", "uiClick" })
+        {
+            Debug.Log($"[CombatAudioSetup] {g}=[{Names(g)}] vol={so2.FindProperty(g + ".volume").floatValue} pitch={so2.FindProperty(g + ".pitchMin").floatValue}-{so2.FindProperty(g + ".pitchMax").floatValue}");
+        }
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
-        Debug.Log("[SwingAudioSetup] saved");
+        Debug.Log("[CombatAudioSetup] saved");
     }
 
     static AudioClip Load(string file)
     {
-        var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(SwingDir + file);
-        if (clip == null) Debug.LogError("[SwingAudioSetup] 找不到 " + SwingDir + file);
+        var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(Dir + file);
+        if (clip == null) Debug.LogError("[CombatAudioSetup] 找不到 " + Dir + file);
         return clip;
     }
 
