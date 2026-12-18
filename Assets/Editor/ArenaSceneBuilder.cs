@@ -82,6 +82,13 @@ public static class ArenaSceneBuilder
     {
         var root = new GameObject("Arena");
 
+        // 平面碰撞（地板模型本身無碰撞體）
+        var ground = new GameObject("GroundCollider");
+        ground.transform.SetParent(root.transform, false);
+        var groundBox = ground.AddComponent<BoxCollider>();
+        groundBox.center = new Vector3(0f, -0.1f, 0f);
+        groundBox.size = new Vector3(HalfTiles * 2 * TileSize, 0.2f, HalfTiles * 2 * TileSize);
+
         // 地板 8x8
         var floorRoot = new GameObject("Floor");
         floorRoot.transform.SetParent(root.transform, false);
