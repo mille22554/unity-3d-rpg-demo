@@ -145,9 +145,6 @@ public static class PlayerSceneBuilder
         listener.ChannelMask = 1;
         listener.Gain = 1f;
 
-        BuildTestEnemy("TestEnemy", new Vector3(0f, 0f, -6f));
-        BuildTestEnemy("TestEnemyOuter", new Vector3(4.5f, 0f, -6f));
-
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log("[PlayerSceneBuilder] player+camera saved to " + ScenePath);
@@ -220,39 +217,6 @@ public static class PlayerSceneBuilder
         mat.SetColor("_EmissionColor", new Color(0.45f, 0.9f, 1f) * 2f);
         AssetDatabase.CreateAsset(mat, path);
         return mat;
-    }
-
-    // 步驟 4/5 驗證用臨時靶（步驟 6 建正式敵人 prefab 時移除）：Barbarian + Health 40 + 膠囊碰撞體
-    static void BuildTestEnemy(string enemyName, Vector3 position)
-    {
-        var old = GameObject.Find(enemyName);
-        if (old != null) Object.DestroyImmediate(old);
-
-        var enemy = new GameObject(enemyName);
-        enemy.transform.position = position;
-        enemy.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-        enemy.layer = 7; // Enemy layer
-
-        var cap = enemy.AddComponent<CapsuleCollider>();
-        cap.center = new Vector3(0f, 0.9f, 0f);
-        cap.radius = 0.4f;
-        cap.height = 1.8f;
-
-        var enemyHealth = enemy.AddComponent<Health>();
-        SetField(enemyHealth, "maxHealth", 40f);
-
-        string barbPath = "Assets/ThirdParty/KayKit/Adventurers/Characters/Barbarian.fbx";
-        var barb = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(barbPath), enemy.transform);
-        barb.name = "Barbarian";
-        barb.transform.localPosition = Vector3.zero;
-        barb.transform.localRotation = Quaternion.identity;
-
-        var barbAnim = barb.GetComponent<Animator>();
-        if (barbAnim == null) barbAnim = barb.AddComponent<Animator>();
-        barbAnim.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Animations/PlayerAnimator.controller");
-        barbAnim.avatar = AssetDatabase.LoadAllAssetsAtPath(barbPath).OfType<Avatar>().FirstOrDefault();
-        barbAnim.applyRootMotion = false;
-        barbAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
     }
 
     static AnimationClip Clip(string fbxName, string clipName)

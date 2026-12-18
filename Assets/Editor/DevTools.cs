@@ -70,6 +70,39 @@ public static class DevTools
         System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
     }
 
+    // 敵人 prefab 外觀預覽（材質紅色、斧頭掛手）
+    public static void RenderEnemyPreview()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy.prefab");
+        var enemy = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+        enemy.transform.position = Vector3.zero;
+        var lightGo = new GameObject("Light");
+        var light = lightGo.AddComponent<Light>();
+        light.type = LightType.Directional;
+        light.intensity = 1.4f;
+        light.shadows = LightShadows.Soft;
+        lightGo.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
+
+        var camGo = new GameObject("Cam");
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.15f, 0.16f, 0.2f);
+        camGo.transform.position = new Vector3(1.8f, 1.6f, -3.2f);
+        camGo.transform.LookAt(new Vector3(0f, 1.0f, 0f));
+        var rt = new RenderTexture(720, 720, 24, RenderTextureFormat.ARGB32);
+        cam.targetTexture = rt;
+        cam.Render();
+        RenderTexture.active = rt;
+        var tex = new Texture2D(720, 720, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, 720, 720), 0, 0);
+        tex.Apply();
+        RenderTexture.active = null;
+        string outDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "opencode");
+        System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, "enemy_preview.png"), tex.EncodeToPNG());
+        Debug.Log("[DevTools] enemy preview saved");
+    }
+
     // 用場景主相機輸出預覽圖（驗證場景外觀）
     public static void RenderArenaPreview()
     {
