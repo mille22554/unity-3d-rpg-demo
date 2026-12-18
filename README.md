@@ -4,7 +4,6 @@
 
 > 🎮 **試玩**：到 [Releases](../../releases) 下載 `RPGDemo-Windows.zip`，解壓執行 `RPGDemo.exe`（操作見下方玩法表）
 >
-> 📊 **Profiler 截圖**：`[待補：Docs/profiler_screenshot.png，於互動 Editor 的 Profiler 視窗擷取]`
 
 ![開場](Docs/screenshot_intro.png)
 ![戰鬥](Docs/screenshot_combat.png)
@@ -101,7 +100,7 @@ A compact third-person action RPG demo built with **Unity 6 (6000.0.58f2) + URP*
 | 同時存活敵人 | — | 3（kills 0，自駕補血維持戰鬥） |
 
 - **GC 解讀**：待機 baseline 的 ~9 KB/frame 來自批次模式 Editor 迴圈本身；戰鬥平均值（8.6 KB）**低於** baseline、差異在噪音內 → 戰鬥邏輯沒有持續 GC 配置（NonAlloc 查詢、集合重用、HUD 冷卻字串預先配置；事件字串僅在血量/擊殺變動時更新）。
-- **DrawCall 限制**：`-batchmode` 無 Game View 渲染，URP 不進行畫面繪製（手動 `Camera.Render()` 探測 1,162 次同樣為 0），因此 headless 無法量測實際 DrawCall。改附戰鬥中 active Renderer 統計：MeshRenderer 107（104 個 static-batched 競技場件 + 3 把斧頭）、SkinnedMeshRenderer 30（Knight 9 + 3 敵人 × 7）、ParticleSystemRenderer 5。實際 DrawCall 與 Profiler 視窗截圖請在互動 Editor 取得（本 README 上方佔位）。
+- **DrawCall 限制**：`-batchmode` 無 Game View 渲染，URP 不進行畫面繪製（手動 `Camera.Render()` 探測 1,162 次同樣為 0），因此 headless 無法量測實際 DrawCall。改附戰鬥中 active Renderer 統計：MeshRenderer 107（104 個 static-batched 競技場件 + 3 把斧頭）、SkinnedMeshRenderer 30（Knight 9 + 3 敵人 × 7）、ParticleSystemRenderer 5。實際 DrawCall 與 Profiler 視窗截圖請在互動 Editor 取得。
 - 批次模式 FPS 不受 vsync 限制，僅供比較相對開銷；目標為 Windows 60 FPS（本機 RTX 3060 + 32GB RAM）。
 
 ---
