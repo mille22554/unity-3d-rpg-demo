@@ -92,7 +92,8 @@ public static class FeedbackSetup
         const string spDir = "Assets/ThirdParty/SpritePilot/Combat/";
         SetGroup(so, "swing", new[] { spDir + "sword-swing.ogg" }, 0.54f, 0.95f, 1.08f);
         SetGroup(so, "hit", new[] { spDir + "armor-hit.ogg", spDir + "armor-hit.ogg", spDir + "armor-hit.ogg", spDir + "punch.ogg" }, 0.9f, 0.95f, 1.08f);
-        SetGroup(so, "playerHurt", new[] { spDir + "kick.ogg" }, 0.9f, 0.85f, 0.95f);
+        SetGroup(so, "playerHurt", new[] { spDir + "armor-hit.ogg" }, 0.9f, 0.78f, 0.85f);
+        SetGroup(so, "playerHurtLayer", new[] { spDir + "punch.ogg" }, 0.5f, 0.85f, 0.85f);
         SetGroup(so, "enemyDeath", new[] { "impactGeneric_light_000", "impactGeneric_light_001", "impactGeneric_light_002", "impactGeneric_light_003" }, 0.8f, 0.6f, 0.75f);
         SetGroup(so, "skill", new[] { spDir + "sword-swing.ogg" }, 0.9f, 0.75f, 0.75f);
         SetGroup(so, "victory", new[] { "handleCoins" }, 0.9f, 1f, 1f);

@@ -9879,10 +9879,16 @@ MonoBehaviour:
     pitchMax: 1.08
   playerHurt:
     clips:
-    - {fileID: 8300000, guid: c72d0d30497b6b64ba1a1a2ae2d40690, type: 3}
+    - {fileID: 8300000, guid: cb050b5b559119548a639da88f3b2865, type: 3}
     volume: 0.9
+    pitchMin: 0.78
+    pitchMax: 0.85
+  playerHurtLayer:
+    clips:
+    - {fileID: 8300000, guid: f12077d7633a1ac4ba4a0f2be1fdb9b0, type: 3}
+    volume: 0.5
     pitchMin: 0.85
-    pitchMax: 0.95
+    pitchMax: 0.85
   enemyDeath:
     clips:
     - {fileID: 8300000, guid: b8665f9a0fc457545bd4c92d2747a7ff, type: 3}

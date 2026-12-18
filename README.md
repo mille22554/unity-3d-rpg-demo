@@ -118,7 +118,7 @@ A compact third-person action RPG demo built with **Unity 6 (6000.0.58f2) + URP*
 | 競技場 | Kenney Modular Dungeon Kit 1.0 | Kenney — https://kenney.nl/assets/modular-dungeon-kit | **CC0** | `Kenney/ModularDungeon/`：`template-floor`、`template-floor-detail`、`template-wall`、`template-wall-detail-a`、`template-corner`、`template-detail`、`colormap.png` |
 | 音效（RPG） | Kenney RPG Audio | Kenney — https://kenney.nl/assets/rpg-audio | **CC0** | `Kenney/Audio/`：`handleCoins.ogg`（Victory）、`chop.ogg`（Defeat）、`metalClick.ogg`（UI 點擊） |
 | 音效（Impact） | Kenney Impact Sounds | Kenney — https://kenney.nl/assets/impact-sounds | **CC0** | `Kenney/Audio/`：`impactGeneric_light_000..003.ogg`（敵人死亡） |
-| 戰鬥音效 | SpritePilot Sound Effects Pack: Combat | SpritePilot — https://spritepilot.com/free-game-assets/sound-effects/combat | **CC0**（LICENSE.txt 隨素材） | `SpritePilot/Combat/`：`sword-swing.ogg`（揮擊 pitch 0.95–1.08、技能 pitch 0.75）、`armor-hit.ogg` ×3（命中主）、`punch.ogg`（命中輔）、`kick.ogg`（玩家受擊，pitch 0.85–0.95） |
+| 戰鬥音效 | SpritePilot Sound Effects Pack: Combat | SpritePilot — https://spritepilot.com/free-game-assets/sound-effects/combat | **CC0**（LICENSE.txt 隨素材） | `SpritePilot/Combat/`：`sword-swing.ogg`（揮擊 pitch 0.95–1.08、技能 pitch 0.75）、`armor-hit.ogg`（命中主；玩家受擊 pitch 0.78–0.85）、`punch.ogg`（命中輔；玩家受擊同時疊加 pitch 0.85、音量 0.5） |
 
 其他：UI 文字字型為 TextMeshPro 內建 Essential Resources（LiberationSans SDF，SIL OFL）；粒子特效、技能環、震動與 UI 皆為 Unity 內建系統自製。未使用 Mixamo（維持 repo 可公開）。
 

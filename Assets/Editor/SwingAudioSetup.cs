@@ -19,7 +19,6 @@ public static class SwingAudioSetup
         var swordSwing = Load("sword-swing.ogg");
         var armorHit = Load("armor-hit.ogg");
         var punch = Load("punch.ogg");
-        var kick = Load("kick.ogg");
 
         // 揮擊：Sword swing，pitch 隨機 0.95–1.08
         SetGroup(so, "swing", new[] { swordSwing }, 0.54f, 0.95f, 1.08f);
@@ -27,8 +26,9 @@ public static class SwingAudioSetup
         SetGroup(so, "skill", new[] { swordSwing }, 0.9f, 0.75f, 0.75f);
         // 命中：Armor hit 為主（3 份）、Punch 為輔（1 份）隨機
         SetGroup(so, "hit", new[] { armorHit, armorHit, armorHit, punch }, 0.9f, 0.95f, 1.08f);
-        // 玩家受擊：Kick（低 pitch 悶一點）
-        SetGroup(so, "playerHurt", new[] { kick }, 0.9f, 0.85f, 0.95f);
+        // 玩家受擊：armor-hit（pitch 0.78–0.85）；疊加層 punch（pitch 0.85、音量 0.5）同時播
+        SetGroup(so, "playerHurt", new[] { armorHit }, 0.9f, 0.78f, 0.85f);
+        SetGroup(so, "playerHurtLayer", new[] { punch }, 0.5f, 0.85f, 0.85f);
 
         so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -44,7 +44,7 @@ public static class SwingAudioSetup
             }
             return string.Join(",", arr);
         }
-        foreach (var g in new[] { "swing", "skill", "hit", "playerHurt", "enemyDeath", "victory", "defeat", "uiClick" })
+        foreach (var g in new[] { "swing", "skill", "hit", "playerHurt", "playerHurtLayer", "enemyDeath", "victory", "defeat", "uiClick" })
         {
             Debug.Log($"[CombatAudioSetup] {g}=[{Names(g)}] vol={so2.FindProperty(g + ".volume").floatValue} pitch={so2.FindProperty(g + ".pitchMin").floatValue}-{so2.FindProperty(g + ".pitchMax").floatValue}");
         }

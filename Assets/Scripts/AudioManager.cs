@@ -17,6 +17,7 @@ public class AudioManager : MonoBehaviour
     [SerializeField] SoundGroup swing;
     [SerializeField] SoundGroup hit;
     [SerializeField] SoundGroup playerHurt;
+    [SerializeField] SoundGroup playerHurtLayer; // 與 playerHurt 同時播放的疊加層（punch）
     [SerializeField] SoundGroup enemyDeath;
     [SerializeField] SoundGroup skill;
     [SerializeField] SoundGroup victory;
@@ -59,7 +60,12 @@ public class AudioManager : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
-    void HandlePlayerDamaged() => Play(playerHurt, "playerHurt");
+    void HandlePlayerDamaged()
+    {
+        // 玩家受擊：armor-hit（主）＋ punch（疊加層）同時播
+        Play(playerHurtLayer, "playerHurt");
+        Play(playerHurt, "playerHurt");
+    }
     void HandleVictory() => Play(victory, "victory");
     void HandleDefeat() => Play(defeat, "defeat");
 
