@@ -2,7 +2,7 @@
 
 一個以 **Unity 6（6000.0.58f2）+ URP** 製作的第三人稱 3D 動作 RPG 求職作品集 Demo：單一競技場、三連擊、閃避無敵幀、Q 旋風斬、8 隻敵人分波生成、Victory / Defeat 與重開流程。
 
-> 🎮 **試玩**：到 [Releases](../../releases) 下載 `RPGDemo-Windows.zip`，解壓執行 `RPGDemo.exe`（操作見下方玩法表）。本機建置輸出為 `Builds/Windows/RPGDemo.exe`；WebGL 建置為 `Builds/WebGL/index.html`（需以靜態 HTTP 伺服器開啟，不可用 `file://`）。
+> 🎮 **線上試玩**：[https://mille22554.github.io/unity-3d-rpg-demo/](https://mille22554.github.io/unity-3d-rpg-demo/)（瀏覽器直接玩）；Windows 版到 [Releases](../../releases) 下載 `RPGDemo-Windows.zip`，解壓執行 `RPGDemo.exe`（操作見下方玩法表）。
 
 ![開場](Docs/screenshot_intro.png)
 ![戰鬥](Docs/screenshot_combat.png)
@@ -11,6 +11,8 @@
 ---
 
 ## English Summary
+
+Playable online via GitHub Pages: [https://mille22554.github.io/unity-3d-rpg-demo/](https://mille22554.github.io/unity-3d-rpg-demo/) (Windows build available from [Releases](../../releases)).
 
 A compact third-person action RPG demo built with **Unity 6 (6000.0.58f2) + URP**, intended as a job-portfolio piece. Features a single walled arena, a 3-hit melee combo with 0.25 s input buffering and soft auto-aim, a dodge roll with full i-frames (0.35 s) and a 0.8 s cooldown, a Q whirlwind skill (3 m radius, 25 damage, 6 s cooldown), one enemy type (Barbarian) driven by an enum state machine with 8 total spawns (max 3 alive) from a pool sized by data, hit-flash via `MaterialPropertyBlock`, pooled hit sparks, AudioManager (8 `AudioSource` pool, `PlayOneShot`), a 3-second programmatic intro orbit camera with any-key skip, an English TMP HUD, and Victory/Defeat flow with full scene reload. Gameplay tuning is data-driven through ScriptableObject assets (`Assets/Data/EnemyData.asset`, `PlayerData.asset`, `SpawnerData.asset`); `Health` values are injected from those assets, and the runtime never writes back to the SO assets. Pointer Lock loss is edge-triggered into pause with a 0.25 s Esc guard, and clicking to re-lock never triggers an attack. Both Windows and WebGL builds are scripted (`BuildScript.cs`). All assets are CC0 (KayKit + Kenney + SpritePilot). Performance was measured headlessly with `ProfilerRecorder` (see [效能數據](#效能數據profiler)); Play Mode smoke tests live in `Assets/Editor/Tests/`.
 
@@ -140,7 +142,7 @@ A compact third-person action RPG demo built with **Unity 6 (6000.0.58f2) + URP*
 - WebGL 建置需透過靜態 HTTP 伺服器開啟（`file://` 無法載入）；首次點擊／按鍵前音效保持靜音（瀏覽器 autoplay 政策），Pointer Lock 與音效解鎖需在實際瀏覽器手動驗證。本機 batchmode 以模擬 falling edge 覆蓋 Pointer Lock 暫停／保護窗邏輯，真實瀏覽器 Esc 解鎖與完整戰鬥流程仍建議在 Chrome 親測。
 - 本機最後一次建置 WebGL 後，Unity Editor 的 Active Build Target 會停在 WebGL（`Library/` 不進版控）；若要直接在 Editor 測試 Windows 版，請手動切回 StandaloneWindows64。
 - 效能數據來自 batchmode `ProfilerRecorder`，DrawCalls／SetPass／Batches 為 0 是 headless 無渲染的限制，不等於實機為 0；互動式 Profiler 截圖與操作影片／GIF 尚未納入 repo（不捏造、不留佔位連結）。
-- itch.io 頁面尚未建立與上傳；目前 Release 下載說明以 Windows zip 為主，不提供虛構的 itch.io 連結。
+- 線上試玩使用 GitHub Pages（gh-pages 分支根目錄）：[https://mille22554.github.io/unity-3d-rpg-demo/](https://mille22554.github.io/unity-3d-rpg-demo/)；Windows 版透過 Releases 下載。
 
 ---
 
