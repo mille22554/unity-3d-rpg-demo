@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // 音效管理：8 個 AudioSource 池 + PlayOneShot（戰鬥中不 Instantiate），音量與音高範圍 Inspector 可調
 public class AudioManager : MonoBehaviour
@@ -28,6 +29,8 @@ public class AudioManager : MonoBehaviour
     [SerializeField] GameManager gameManager;
 
     int nextSource;
+    GameInput input;
+    bool audioUnlocked;
     public static AudioManager Instance { get; private set; }
     public int LastSourceIndex { get; private set; } = -1;
     public string LastGroupPlayed { get; private set; } = "";
@@ -41,12 +44,29 @@ public class AudioManager : MonoBehaviour
 
     void Start()
     {
+        input = playerHealth != null ? playerHealth.GetComponent<GameInput>() : null;
         if (playerHealth != null) playerHealth.OnDamaged += HandlePlayerDamaged;
         if (gameManager != null)
         {
             gameManager.OnVictory += HandleVictory;
             gameManager.OnDefeat += HandleDefeat;
         }
+    }
+
+    void Update()
+    {
+        // 第一次使用者互動後才解鎖音效，避免 WebGL autoplay 警告洗版
+        if (!audioUnlocked && HasUserGestureNow()) audioUnlocked = true;
+    }
+
+    bool HasUserGestureNow()
+    {
+        if (input != null && input.HasUserInteracted) return true;
+        var keyboard = Keyboard.current;
+        if (keyboard != null && keyboard.anyKey.wasPressedThisFrame) return true;
+        var mouse = Mouse.current;
+        if (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame)) return true;
+        return false;
     }
 
     void OnDestroy()
@@ -77,6 +97,11 @@ public class AudioManager : MonoBehaviour
 
     void Play(SoundGroup group, string groupName)
     {
+        if (!audioUnlocked)
+        {
+            if (HasUserGestureNow()) audioUnlocked = true;
+            else return; // 首次互動前不播放，避免 WebGL autoplay Console 洗版
+        }
         if (group == null || group.clips == null || group.clips.Length == 0 || sources == null || sources.Length == 0) return;
         var clip = group.clips[UnityEngine.Random.Range(0, group.clips.Length)];
         if (clip == null) return;

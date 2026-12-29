@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -8,7 +9,7 @@ public static class PlayModeSmoke7
 {
     const string ArmedKey = "smoke.step7.armed";
     static int stage;
-    static double stageTime, skipT, tQ, skipT2;
+    static double stageTime, skipT, tQ, skipT2, tGuard;
     static GameObject player;
     static GameInput gameInput;
     static PlayerController controller;
@@ -20,6 +21,33 @@ public static class PlayModeSmoke7
     static Camera mainCam;
     static Unity.Cinemachine.CinemachineBrain brain;
     static GameObject gmObj;
+    static int failures;
+
+    static void Check(bool condition, string message)
+    {
+        if (condition) Debug.Log("[Smoke7][ASSERT] PASS " + message);
+        else { failures++; Debug.LogError("[Smoke7][ASSERT] FAIL " + message); }
+    }
+
+    static FieldInfo wasCursorLockedField;
+
+    // 模擬 Pointer Lock 在上幀仍鎖定、本幀被瀏覽器解除（batchmode 量不到真實 pointer lock）
+    static void SimulatePointerLockLost()
+    {
+        if (wasCursorLockedField == null)
+            wasCursorLockedField = typeof(GameManager).GetField("_wasCursorLocked", BindingFlags.NonPublic | BindingFlags.Instance);
+        Cursor.lockState = CursorLockMode.None;
+        if (wasCursorLockedField != null) wasCursorLockedField.SetValue(gm, true);
+    }
+
+    // 強制「游標目前未鎖定、上幀也未鎖定」：用來測 Playing 中點擊畫面重新鎖定
+    static void ForceUnlockedNoEdge()
+    {
+        if (wasCursorLockedField == null)
+            wasCursorLockedField = typeof(GameManager).GetField("_wasCursorLocked", BindingFlags.NonPublic | BindingFlags.Instance);
+        Cursor.lockState = CursorLockMode.None;
+        if (wasCursorLockedField != null) wasCursorLockedField.SetValue(gm, false);
+    }
 
     [InitializeOnLoadMethod]
     static void Init()
@@ -126,6 +154,68 @@ public static class PlayModeSmoke7
         else if (stage == 9 && now - stageTime > 0.1)
         {
             Debug.Log($"[Smoke7] Resume button: paused={gm.IsPaused} (False) timeScale={Time.timeScale} (1) cursorLocked={gm.CursorLocked} (True) pausePanel={hud.PausePanelActive} (False) playerInputLocked={controller.InputLocked} (False)");
+            Check(!gm.IsPaused && gm.CursorLocked && Time.timeScale == 1f, "Resume 按鈕恢復遊戲並鎖定游標");
+            // 點擊畫面重新鎖定：同一幀的模擬左鍵不可觸發普攻
+            ForceUnlockedNoEdge();
+            gameInput.editorCursorLockClickPressed = true;
+            gameInput.editorAttackPressed = true;
+            stage = 91; stageTime = now;
+        }
+        else if (stage == 91 && now - stageTime > 0.12)
+        {
+            Debug.Log($"[Smoke7] lock click: cursorLocked={gm.CursorLocked} (True) attacking={combat.IsAttacking} (False)");
+            Check(gm.CursorLocked, "點擊畫面重新鎖定游標");
+            Check(!combat.IsAttacking, "點擊鎖定游標那一幀不觸發普攻");
+            SimulatePointerLockLost(); // 模擬 Esc 解除 Pointer Lock（falling edge）
+            tGuard = now;
+            stage = 92; stageTime = now;
+        }
+        else if (stage == 92 && now - stageTime > 0.04)
+        {
+            Debug.Log($"[Smoke7] pointer lock lost: paused={gm.IsPaused} (True) timeScale={Time.timeScale} (0) cursorLocked={gm.CursorLocked} (False)");
+            Check(gm.IsPaused && Time.timeScale == 0f && !gm.CursorLocked, "上幀 Locked→本幀未鎖定 自動暫停");
+            gameInput.editorPausePressed = true; // 保護窗內按 Esc：應被忽略
+            stage = 93; stageTime = now;
+        }
+        else if (stage == 93 && now - stageTime > 0.04)
+        {
+            Debug.Log($"[Smoke7] Esc within 0.25s guard: paused={gm.IsPaused} (expect True, ignored) elapsed={now - tGuard:0.00}s");
+            Check(gm.IsPaused, "自動暫停後 0.25s 內忽略 Esc toggle");
+            hud.ResumeButton.onClick.Invoke(); // 保護窗內 Resume 按鈕仍有效
+            stage = 94; stageTime = now;
+        }
+        else if (stage == 94 && now - stageTime > 0.04)
+        {
+            Debug.Log($"[Smoke7] Resume button within guard: paused={gm.IsPaused} (expect False)");
+            Check(!gm.IsPaused, "保護窗內 Resume 按鈕不受影響");
+            SimulatePointerLockLost();
+            tGuard = now;
+            stage = 95; stageTime = now;
+        }
+        else if (stage == 95 && now - stageTime > 0.04)
+        {
+            Check(gm.IsPaused, "第二次 falling edge 自動暫停");
+            gameInput.editorPKeyPressed = true; // 保護窗內按 P：必須有效
+            stage = 96; stageTime = now;
+        }
+        else if (stage == 96 && now - stageTime > 0.04)
+        {
+            Debug.Log($"[Smoke7] P key within 0.25s guard: paused={gm.IsPaused} (expect False, P not blocked) elapsed={now - tGuard:0.00}s");
+            Check(!gm.IsPaused, "保護窗內 P 鍵不受影響");
+            SimulatePointerLockLost();
+            tGuard = now;
+            stage = 97; stageTime = now;
+        }
+        else if (stage == 97 && now - stageTime > 0.32)
+        {
+            Check(gm.IsPaused, "第三次 falling edge 自動暫停");
+            gameInput.editorPausePressed = true; // 超過 0.25s 後 Esc 可恢復
+            stage = 98; stageTime = now;
+        }
+        else if (stage == 98 && now - stageTime > 0.04)
+        {
+            Debug.Log($"[Smoke7] Esc after 0.25s guard: paused={gm.IsPaused} (expect False) elapsed={now - tGuard:0.00}s");
+            Check(!gm.IsPaused, "超過 0.25s 後 Esc toggle 恢復正常");
             gameInput.editorPausePressed = true; // 再暫停，用 P/Esc 鍵路徑恢復
             stage = 10; stageTime = now;
         }
@@ -203,6 +293,6 @@ public static class PlayModeSmoke7
         SessionState.SetBool(ArmedKey, false);
         EditorApplication.update -= Tick;
         EditorApplication.ExitPlaymode();
-        EditorApplication.Exit(0);
+        EditorApplication.Exit(failures > 0 ? 1 : 0);
     }
 }

@@ -13,6 +13,11 @@ public class GameInput : MonoBehaviour
     InputAction skillAction;
     InputAction restartAction;
 
+    int attackSuppressedFrame = -1;
+
+    // 是否已發生第一次使用者互動（供 WebGL 音效解鎖；不依賴 UNITY_WEBGL 分叉）
+    public bool HasUserInteracted { get; private set; }
+
     void Awake()
     {
         if (actions == null)
@@ -34,8 +39,30 @@ public class GameInput : MonoBehaviour
         Disable();
     }
 
+    void Update()
+    {
+        if (HasUserInteracted) return;
+        var keyboard = Keyboard.current;
+        var mouse = Mouse.current;
+        bool realGesture = (keyboard != null && keyboard.anyKey.wasPressedThisFrame) ||
+            (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame));
+        if (realGesture)
+            HasUserInteracted = true;
+#if UNITY_EDITOR
+        if (!HasUserInteracted && (editorAnyKeyPressed || editorAttackPressed || editorDodgePressed || editorSkillPressed ||
+            editorPausePressed || editorPKeyPressed || editorRestartPressed || editorCursorLockClickPressed))
+            HasUserInteracted = true;
+#endif
+    }
+
     public void Enable() => actions?.Enable();
     public void Disable() => actions?.Disable();
+
+    // 點擊游標鎖定那一幀不可觸發普攻（相容 Editor 覆寫）
+    public void SuppressAttackThisFrame()
+    {
+        attackSuppressedFrame = Time.frameCount;
+    }
 
     // 編輯器測試用覆寫（不影響正式輸入；僅 UNITY_EDITOR 編進 Editor 測試）
 #if UNITY_EDITOR
@@ -45,8 +72,10 @@ public class GameInput : MonoBehaviour
     [System.NonSerialized] public bool editorAttackPressed;
     [System.NonSerialized] public bool editorSkillPressed;
     [System.NonSerialized] public bool editorAnyKeyPressed;
-    [System.NonSerialized] public bool editorPausePressed;
+    [System.NonSerialized] public bool editorPausePressed;          // 模擬 Esc
+    [System.NonSerialized] public bool editorPKeyPressed;          // 模擬 P
     [System.NonSerialized] public bool editorRestartPressed;
+    [System.NonSerialized] public bool editorCursorLockClickPressed; // 模擬未鎖定時點擊畫面重新鎖定
 #endif
 
     public Vector2 Move
@@ -74,12 +103,30 @@ public class GameInput : MonoBehaviour
     {
         get
         {
+            if (attackSuppressedFrame == Time.frameCount)
+            {
 #if UNITY_EDITOR
-            if (editorAttackPressed) { editorAttackPressed = false; return true; }
+                if (editorAttackPressed) editorAttackPressed = false;
+#endif
+                return false;
+            }
+#if UNITY_EDITOR
+            if (editorCursorLockClickPressed)
+            {
+                // 模擬「點擊畫面鎖定游標」那一幀：同幀模擬普攻也不可觸發
+                if (editorAttackPressed) editorAttackPressed = false;
+                return false;
+            }
+            if (editorAttackPressed) { editorAttackPressed = false; HasUserInteracted = true; return true; }
 #endif
             // 游標未鎖定時（Esc 解鎖後）左鍵用於重新鎖定，不觸發攻擊
             if (Cursor.lockState != CursorLockMode.Locked) return false;
-            return attackAction != null && attackAction.WasPressedThisFrame();
+            if (attackAction != null && attackAction.WasPressedThisFrame())
+            {
+                HasUserInteracted = true;
+                return true;
+            }
+            return false;
         }
     }
     public bool DodgePressed
@@ -87,9 +134,14 @@ public class GameInput : MonoBehaviour
         get
         {
 #if UNITY_EDITOR
-            if (editorDodgePressed) { editorDodgePressed = false; return true; }
+            if (editorDodgePressed) { editorDodgePressed = false; HasUserInteracted = true; return true; }
 #endif
-            return dodgeAction != null && dodgeAction.WasPressedThisFrame();
+            if (dodgeAction != null && dodgeAction.WasPressedThisFrame())
+            {
+                HasUserInteracted = true;
+                return true;
+            }
+            return false;
         }
     }
     public bool SkillPressed
@@ -97,9 +149,14 @@ public class GameInput : MonoBehaviour
         get
         {
 #if UNITY_EDITOR
-            if (editorSkillPressed) { editorSkillPressed = false; return true; }
+            if (editorSkillPressed) { editorSkillPressed = false; HasUserInteracted = true; return true; }
 #endif
-            return skillAction != null && skillAction.WasPressedThisFrame();
+            if (skillAction != null && skillAction.WasPressedThisFrame())
+            {
+                HasUserInteracted = true;
+                return true;
+            }
+            return false;
         }
     }
     public bool RestartPressed
@@ -107,22 +164,78 @@ public class GameInput : MonoBehaviour
         get
         {
 #if UNITY_EDITOR
-            if (editorRestartPressed) { editorRestartPressed = false; return true; }
+            if (editorRestartPressed) { editorRestartPressed = false; HasUserInteracted = true; return true; }
 #endif
-            return restartAction != null && restartAction.WasPressedThisFrame();
+            if (restartAction != null && restartAction.WasPressedThisFrame())
+            {
+                HasUserInteracted = true;
+                return true;
+            }
+            return false;
         }
     }
 
-    // Esc 或 P：暫停／繼續
+    // Esc 鍵（供 GameManager 做邊緣觸發暫停／0.25s 保護窗）
+    public bool EscapePressedThisFrame
+    {
+        get
+        {
+#if UNITY_EDITOR
+            if (editorPausePressed) { editorPausePressed = false; HasUserInteracted = true; return true; }
+#endif
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                HasUserInteracted = true;
+                return true;
+            }
+            return false;
+        }
+    }
+
+    // P 鍵（不受 Esc 保護窗影響）
+    public bool PKeyPressedThisFrame
+    {
+        get
+        {
+#if UNITY_EDITOR
+            if (editorPKeyPressed) { editorPKeyPressed = false; HasUserInteracted = true; return true; }
+#endif
+            if (Keyboard.current != null && Keyboard.current.pKey.wasPressedThisFrame)
+            {
+                HasUserInteracted = true;
+                return true;
+            }
+            return false;
+        }
+    }
+
+    // Esc 或 P：暫停／繼續（相容舊呼叫）
     public bool PausePressedThisFrame
     {
         get
         {
 #if UNITY_EDITOR
-            if (editorPausePressed) { editorPausePressed = false; return true; }
+            if (editorPausePressed) { editorPausePressed = false; HasUserInteracted = true; return true; }
+            if (editorPKeyPressed) { editorPKeyPressed = false; HasUserInteracted = true; return true; }
 #endif
             if (Keyboard.current == null) return false;
-            return Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.pKey.wasPressedThisFrame;
+            bool pressed = Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.pKey.wasPressedThisFrame;
+            if (pressed) HasUserInteracted = true;
+            return pressed;
+        }
+    }
+
+    // Playing 且游標未鎖定時點擊畫面重新鎖定（該次點擊不可觸發普攻）
+    public bool LockClickPressedThisFrame
+    {
+        get
+        {
+#if UNITY_EDITOR
+            if (editorCursorLockClickPressed) { editorCursorLockClickPressed = false; HasUserInteracted = true; return true; }
+#endif
+            bool pressed = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+            if (pressed) HasUserInteracted = true;
+            return pressed;
         }
     }
 
@@ -132,11 +245,12 @@ public class GameInput : MonoBehaviour
         get
         {
 #if UNITY_EDITOR
-            if (editorAnyKeyPressed) { editorAnyKeyPressed = false; return true; }
+            if (editorAnyKeyPressed) { editorAnyKeyPressed = false; HasUserInteracted = true; return true; }
 #endif
             bool keyboard = Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame;
             bool mouse = Mouse.current != null &&
                 (Mouse.current.leftButton.wasPressedThisFrame || Mouse.current.rightButton.wasPressedThisFrame || Mouse.current.middleButton.wasPressedThisFrame);
+            if (keyboard || mouse) HasUserInteracted = true;
             return keyboard || mouse;
         }
     }
