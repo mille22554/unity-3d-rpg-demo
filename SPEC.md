@@ -1,4 +1,4 @@
-Unity 3D 動作 RPG Demo 規格書（最小版）
+Unity 3D 動作 RPG Demo 規格書（最小版） — SPEC v1.2
 用途：Unity 求職作品集。目標是證明能獨立完成 3D 角色控制、戰鬥、敵人 AI 與完整遊戲流程。
 總預算：約 18 小時（15–20 小時可接受）。範圍鎖定，禁止自行擴充功能。
 >
@@ -10,6 +10,7 @@ Unity 3D 動作 RPG Demo 規格書（最小版）
 等使用者確認後再實作。
 >
 v1.1 決策（2026-12-18，opencode 評估後定案）：Unity 用 6000.0.58f2（6.0 LTS）；素材由使用者手動下載 5 包 zip（KayKit ×2、Kenney ×3）放 repo 外的 Downloads/，opencode 只負責匯入；受擊閃白改用材質切換／MaterialPropertyBlock，不做 Shader Graph（有餘裕才加）；Timeline 開場超過 30 分鐘做不完就改程式鏡頭移動；未定義數值依 §12 預設值；repo 根目錄即 Unity 專案根目錄；第一個 commit 先提交 SPEC.md 與 .gitignore。
+v1.2 更新（2026-12-29）：敵人／玩家／生成平衡數值抽為 ScriptableObject 資料驅動（`Assets/Data/` 三份資產與 `Assets/Scripts/Data/` 類別，元件唯讀不寫回）；Health 改由外部 `Initialize(maxHealth)` 注入；Pointer Lock 改 edge-triggered 暫停＋0.25s Esc 保護窗＋點擊重新鎖定不觸發普攻＋首次互動後解鎖音效；新增 WebGL build（Brotli + Decompression Fallback、Default template、1280×720、停用 Unity Analytics 啟動連線避免 Console 紅字）與 Windows/WebGL 雙輸出；戰鬥音效改 SpritePilot Combat CC0 素材；README/SPEC 同步更新技術對照、協作設計、效能權衡與已知限制。原「所有數值皆 SerializeField」「Windows build only」「Timeline 開場」「Profiler 截圖／影片必附」等敘述已依實作更新。
 
 1. 技術棧
 Unity 6000.0.58f2（6.0 LTS，本機已安裝；用 CLI 指定 Unity.exe 路徑開啟，Hub 看不到此版本）
@@ -18,11 +19,11 @@ URP：單一 Directional Light 開陰影、霧效、少量後處理（Bloom / Vi
 Cinemachine：第三人稱跟隨相機（注意 Unity 6 對應 Cinemachine 3.x，API 與 2.x 不同，先查版本）
 Input System：只做鍵盤滑鼠，Actions = Move / Look / Attack / Dodge / Skill / Restart
 TextMeshPro：UI 全英文（避免中文字型設定）
-平台：Windows build only。不做手機版、不做手把
+平台：Windows 與 WebGL 雙平台 build（WebGL 以桌面瀏覽器開啟，需靜態 HTTP 伺服器）。不做手機版、不做手把
 2. 場景
 單一競技場，約 30×30 公尺，牆壁圍住，玩家與敵人不能離開
 4 個敵人生成點（四角附近）
-開場 Timeline 約 3 秒鏡頭環繞，期間鎖輸入，任意鍵可跳過
+開場程式鏡頭（`IntroCamera`）約 3 秒環繞競技場，期間鎖輸入，任意鍵／點擊可跳過（首次互動同時解鎖 WebGL 音效）
 不做探索地圖、不做關卡切換、不做佈景細節
 3. 玩家
 項目
@@ -32,7 +33,7 @@ HP
 移動
 WASD 相機相對移動，速度 5.5 m/s，角色朝移動方向平滑轉向
 相機
-滑鼠軌道控制，距離約 6 m，俯仰角限制 -20°～60°
+滑鼠軌道控制，距離 10 m、FOV 55、預設俯角 25°，俯仰角限制 -20°～60°（Cinemachine Deoccluder 避牆柱遮擋）
 閃避
 Shift 或空白鍵；方向 = 當前輸入方向，無輸入則朝角色前方；位移速度 12 m/s、持續 0.35 秒、全程無敵幀、冷卻 0.8 秒
 普攻
@@ -72,12 +73,12 @@ AI 用狀態機（enum + switch 即可）：Spawn / Chase / Windup / Attack / Re
 右上：擊殺計數 Kills 0/8
 中央訊息：開場提示（操作說明）、Victory / Defeat
 結束畫面：重新開始按鈕 + R 鍵重開
-流程：開場 Timeline → 戰鬥 → 擊殺滿 8 隻勝利 / 玩家 HP 歸零失敗 → 重開
+流程：開場鏡頭（3s，可跳過）→ 戰鬥 → 擊殺滿 8 隻勝利 / 玩家 HP 歸零失敗 → 重開。暫停：Esc/P 或 Pointer Lock 遺失（falling edge，Phase==Playing）自動暫停；自動暫停後 0.25s 內忽略 Esc toggle（P 鍵與 Resume 按鈕不受限）；Playing 且游標未鎖定時點擊畫面重新鎖定且該次點擊不觸發普攻
 6. 回饋與效能
 音效：揮擊、命中、受傷、敵人死亡、技能、勝利、UI 點擊。不做 BGM
-受擊閃白：0.08 秒切換為共用白色材質後還原，或用 MaterialPropertyBlock 調 _EmissionColor；不做 Shader Graph（完成核心後有餘裕才加，屬選配）
+受擊閃白：0.08 秒以 MaterialPropertyBlock 調 _EmissionColor（玩家與敵人共用；結束還原為前搖脈動底色或黑色，不複製材質）；不做 Shader Graph
 物件池：敵人與命中特效走池；戰鬥中不 Instantiate / Destroy
-目標 Windows 60 FPS；完成後附一張 Profiler 截圖進 README
+效能：目標 Windows 60 FPS；README 僅列可重現的 batchmode `ProfilerRecorder` 數據（DrawCalls/SetPass/Batches 為 0 的 headless 限制已標註）與 URP SRP Batcher / MPB 權衡，不捏造互動式 Profiler 截圖
 7. 程式架構（建議拆分，名稱可調整但職責不要合併成上帝類別）
 PlayerController：移動、轉向、閃避、輸入
 PlayerCombat：連擊狀態、輸入緩衝、命中判定、技能冷卻
@@ -87,7 +88,8 @@ EnemySpawner：生成節奏、總數控制、物件池
 GameManager：勝負判定、擊殺計數、重開
 HUD：血條、技能冷卻、計數、結束畫面
 HitFlash、AudioManager（簡單版即可）
-所有可調數值（傷害、速度、冷卻、距離）用 [SerializeField] 暴露在 Inspector，不要寫死在邏輯裡
+平衡數值改由 ScriptableObject 資料驅動：`Assets/Scripts/Data/{EnemyData,PlayerData,SpawnerData}.cs` 定義欄位與 `OnValidate` 防呆，`Assets/Data/` 放三份 `.asset`；`EnemyAI`、`PlayerCombat`、`PlayerController`、`EnemySpawner` 只讀 SO，執行期狀態留在元件、不寫回 SO；非平衡欄位（參照、LayerMask、AnimationClip、物理常數、前搖視覺參數）留在 Inspector，不重複兩份來源；資料參照 null 時 LogError + 停用元件，不以寫死值 fallback；`Assets/Editor/DataAssetSetup.cs` 冪等建立／綁定（已存在不覆蓋數值）
+`Health` 的 maxHealth 由外部 `Initialize(maxHealth)` 注入（玩家 PlayerData、敵人 EnemyData），注入後才推送初始血量事件；池預建 inactive 敵人 Spawn/ResetHealth 前先確保已 `Initialize(enemyData.maxHealth)`；HUD 訂閱 `OnHealthChanged` 時主動讀目前血量，max<=0 時 fill=0
 Animator 參數建議：Speed（float）、Attack（trigger）、AttackIndex（int）、Dodge / Skill / Hit / Dead（trigger）
 8. 素材（全部免費，CC0 優先，確保 GitHub 可公開）
 用途
@@ -108,7 +110,7 @@ CC0
 特效 / UI
 Unity Particle System、Trail Renderer、TextMeshPro 自製
 —
-下載分工：5 包 zip（KayKit Adventurers、KayKit Character Animations、Kenney Modular Dungeon Kit、Kenney RPG Audio、Kenney Impact Sounds）由使用者手動下載放 repo 外的 Downloads/，zip 不進 repo；opencode 只匯入實際用到的檔案到 Assets/ThirdParty/
+下載分工：5 包 zip（KayKit Adventurers、KayKit Character Animations、Kenney Modular Dungeon Kit、Kenney RPG Audio、Kenney Impact Sounds）由使用者手動下載放 repo 外的 Downloads/，zip 不進 repo；opencode 只匯入實際用到的檔案到 Assets/ThirdParty/。戰鬥音效另使用 SpritePilot Combat（CC0，`Assets/ThirdParty/SpritePilot/Combat/`，LICENSE.txt 隨素材）
 動畫檢查優先：匯入後先列出可用 clip 清單對照需求（idle/run/三段攻擊/閃避/受擊/死亡/技能）；缺閃避翻滾動畫時用快速位移＋身體傾斜代替，不因此改用 Mixamo
 Mixamo 僅作備案：動畫品質較好，但原始檔不可再散布，若使用則 repo 必須設為 private
 README 必須列出素材來源與授權，不要讓人誤以為模型是自製的
@@ -120,9 +122,9 @@ Animator 與閃避（Blend Tree、無敵幀）— 2 小時
 三連擊（輸入緩衝、Animation Event 判定、傷害結算）— 3 小時
 技能（範圍判定、冷卻、特效、鏡頭震動）— 2 小時
 敵人 AI 與生成（狀態機、物件池、8 隻分批）— 3 小時
-UI 與流程（血條、計數、勝負、重開、Timeline 開場）— 1.5 小時
+UI 與流程（血條、計數、勝負、重開、程式開場鏡頭）— 1.5 小時
 回饋與效能（音效、材質切換閃白、Profiler 檢查）— 1.5 小時
-打包與作品集（Windows build、錄影、README）— 1.5 小時
+打包與作品集（Windows/WebGL 雙 build、README）— 1.5 小時；操作影片錄製列為後續人工項目（未在本輪範圍）
 每個里程碑完成就 commit 一次，訊息寫清楚該步完成什麼。
 10. 明確不做（禁止自行擴充）
 背包、裝備、升級、任務、對話、存檔
@@ -141,8 +143,8 @@ WASD 移動方向與相機朝向一致，角色轉向平滑
 玩家死亡顯示 Defeat，按鈕與 R 鍵都能重開且狀態完全重置
 受擊閃白、命中音效、鏡頭震動都有效
 戰鬥中無 Instantiate / Destroy（物件池生效）
-README 含：操作說明、架構說明、技術清單、素材來源與授權、Profiler 截圖、影片或 GIF 連結
-錄製 60–90 秒操作影片：移動 → 三連擊殺一隻 → 閃避躲攻擊 → 技能清場 → 勝利畫面
+README 含：操作說明、架構說明、技術清單／技術對照、企劃／美術協作設計、素材來源與授權、可重現的 batchmode 效能數據與限制、Windows/WebGL 建置說明（不捏造 Profiler 截圖、影片或 itch.io 連結）
+操作影片（60–90 秒：移動 → 三連擊殺一隻 → 閃避躲攻擊 → 技能清場 → 勝利畫面）：列為後續人工待辦，尚未完成（不列為已通過驗收項目）
 12. 預設值（v1.1 補齊，全部做成 Inspector 可調）
 項目
 預設值
@@ -166,3 +168,11 @@ Victory 處理
 SceneManager.LoadScene 重載場景；全專案禁止 DontDestroyOnLoad，AudioManager 與物件池皆為場景內物件
 攻擊小踏步
 程式在每段攻擊時段內推 CharacterController，總位移約 0.3 m，不用 Root Motion
+
+13. 已知限制（v1.2）
+單一競技場與單一敵人種類、固定 8 隻擊殺目標；無存檔、關卡切換、裝備、第二語言；HUD 維持英文（LiberationSans SDF）
+平衡數值集中於 `Assets/Data/` 三份 ScriptableObject；`OnValidate` 僅基本 clamp，執行期不寫回 SO
+WebGL 需透過靜態 HTTP 伺服器開啟（不可 file://）；首次使用者互動前音效不播放（瀏覽器 autoplay 政策）；Pointer Lock 與完整戰鬥流程需在實際瀏覽器（Chrome）手動確認
+batchmode `ProfilerRecorder` 的 DrawCalls/SetPass/Batches 為 0（headless 無渲染），不代表實機為 0；未附互動 Editor Profiler 截圖與操作影片/GIF
+本機建置 WebGL 後 Unity Editor Active Build Target 停在 WebGL（Library/ 不進版控），回 Editor 測 Windows 需手動切回 StandaloneWindows64
+Release 目前只維持 Windows zip 下載說明；itch.io 頁面未建立／未上傳，不提供虛構連結
