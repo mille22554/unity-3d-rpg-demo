@@ -1,23 +1,23 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 敵人生成：物件池預建 3 隻、開場 3 隻（4 生成點隨機不重複）、死亡 1 秒後回收補位、總數上限 8
+// 敵人生成：依 SpawnerData 預建物件池、開場生成、死亡後回收補位；4 生成點隨機不重複挑選
 public class EnemySpawner : MonoBehaviour
 {
     [SerializeField] EnemyAI enemyPrefab;
     [SerializeField] Transform[] spawnPoints;
     [SerializeField] GameManager gameManager;
     [SerializeField] Transform playerTarget;
-    [SerializeField] int poolSize = 3;
-    [SerializeField] int maxTotal = 8;
-    [SerializeField] int initialSpawnCount = 3;
-    [SerializeField] float respawnDelay = 1.0f;
+    [SerializeField] SpawnerData data;
 
     readonly List<EnemyAI> pool = new List<EnemyAI>();
     readonly List<EnemyAI> active = new List<EnemyAI>();
     readonly List<PendingRespawn> pending = new List<PendingRespawn>();
     int totalSpawned;
     bool initialSpawnDone;
+    int effectiveMaxAlive;
+    int deferredRespawns;
+    bool poolExhaustedWarned;
 
     struct PendingRespawn
     {
@@ -28,12 +28,47 @@ public class EnemySpawner : MonoBehaviour
     public int TotalSpawned => totalSpawned;
     public int ActiveCount => active.Count;
 
+    void Awake()
+    {
+        if (data == null)
+        {
+            Debug.LogError($"[EnemySpawner] {name} 缺少 SpawnerData 參照", this);
+            enabled = false;
+            return;
+        }
+        if (enemyPrefab == null)
+        {
+            Debug.LogError($"[EnemySpawner] {name} 缺少 enemyPrefab 參照", this);
+            enabled = false;
+        }
+    }
+
     void Start()
     {
+        int validPointCount = 0;
+        if (spawnPoints != null)
+        {
+            for (int i = 0; i < spawnPoints.Length; i++)
+                if (spawnPoints[i] != null) validPointCount++;
+        }
+
+        int configuredMaxAlive = Mathf.Max(1, data.maxAlive);
+        effectiveMaxAlive = Mathf.Min(configuredMaxAlive, validPointCount);
+        if (configuredMaxAlive > validPointCount)
+        {
+            Debug.LogWarning($"[EnemySpawner] {name} SpawnerData.maxAlive={configuredMaxAlive} 大於生成點數量 {validPointCount}，同時生成數上限 clamp 為 {effectiveMaxAlive}", this);
+        }
+        if (effectiveMaxAlive < 1)
+        {
+            Debug.LogError($"[EnemySpawner] {name} 沒有可用的生成點", this);
+            enabled = false;
+            return;
+        }
+
+        // 物件池容量跟隨 SpawnerData.maxAlive（不寫死）
         var poolRoot = new GameObject("EnemyPool");
         poolRoot.transform.SetParent(transform, false);
-
-        for (int i = 0; i < poolSize; i++)
+        for (int i = 0; i < configuredMaxAlive; i++)
         {
             var e = Instantiate(enemyPrefab, poolRoot.transform);
             e.name = "Enemy_" + i;
@@ -44,51 +79,113 @@ public class EnemySpawner : MonoBehaviour
 
     void Update()
     {
-        // 開場結束（Phase 變 Playing）後才生成開場 3 隻
         if (!initialSpawnDone)
         {
             if (gameManager == null || gameManager.IsCombatActive)
             {
                 initialSpawnDone = true;
-                int count = Mathf.Min(initialSpawnCount, spawnPoints.Length);
-                var order = ShuffledIndices(spawnPoints.Length);
-                for (int i = 0; i < count; i++)
-                    SpawnAt(spawnPoints[order[i]]);
+                SpawnInitial();
             }
             return;
         }
-        if (pending.Count == 0) return;
-        for (int i = pending.Count - 1; i >= 0; i--)
+
+        if (pending.Count > 0)
         {
-            var p = pending[i];
-            p.timer -= Time.deltaTime;
-            if (p.timer > 0f)
+            for (int i = pending.Count - 1; i >= 0; i--)
             {
-                pending[i] = p;
-                continue;
+                var p = pending[i];
+                p.timer -= Time.deltaTime;
+                if (p.timer > 0f)
+                {
+                    pending[i] = p;
+                    continue;
+                }
+                pending.RemoveAt(i);
+
+                active.Remove(p.enemy);
+                if (p.enemy != null) p.enemy.ReturnToPool();
+
+                // 死亡後補位（總生成上限、戰鬥仍在進行）
+                if (totalSpawned < data.totalCount && (gameManager == null || gameManager.IsCombatActive))
+                    deferredRespawns++;
             }
-            pending.RemoveAt(i);
+        }
 
-            active.Remove(p.enemy);
-            p.enemy.ReturnToPool();
+        if (deferredRespawns > 0)
+            TryConsumeDeferred();
+    }
 
-            // 死亡 1 秒後補位（總生成上限 8、戰鬥仍在進行）
-            if (totalSpawned < maxTotal && (gameManager == null || gameManager.IsCombatActive))
-                SpawnAt(ChooseSpawnPoint());
+    void SpawnInitial()
+    {
+        if (spawnPoints == null || spawnPoints.Length == 0) return;
+        int count = Mathf.Min(effectiveMaxAlive, data.totalCount);
+        var order = ShuffledIndices(spawnPoints.Length);
+        int spawned = 0;
+        for (int i = 0; i < order.Length && spawned < count; i++)
+        {
+            var point = spawnPoints[order[i]];
+            if (point == null) continue;
+            if (TrySpawnAt(point)) spawned++;
+            else deferredRespawns++;
         }
     }
 
-    // 敵人死亡（EnemyAI.HandleDied 呼叫）：計擊殺、排程 1 秒後回收＋補位
+    // 嘗試從延後佇列補生成；沒有空位／生成點／池耗盡時直接返回，下一幀再試
+    void TryConsumeDeferred()
+    {
+        while (deferredRespawns > 0)
+        {
+            if (gameManager != null && !gameManager.IsCombatActive)
+            {
+                deferredRespawns = 0;
+                return;
+            }
+            if (totalSpawned >= data.totalCount)
+            {
+                deferredRespawns = 0;
+                return;
+            }
+            if (active.Count >= effectiveMaxAlive)
+                return;
+
+            Transform point = ChooseSpawnPoint();
+            if (point == null)
+                return; // 目前沒有空閒生成點，延後到下一幀
+
+            if (!TrySpawnAt(point))
+            {
+                if (totalSpawned >= data.totalCount) deferredRespawns = 0;
+                return;
+            }
+            deferredRespawns--;
+        }
+    }
+
+    // 敵人死亡（EnemyAI.HandleDied 呼叫）：計擊殺、排程回收後補位
     public void NotifyEnemyDied(EnemyAI enemy)
     {
         if (gameManager != null) gameManager.AddKill();
-        pending.Add(new PendingRespawn { enemy = enemy, timer = respawnDelay });
+        if (data == null) return;
+        pending.Add(new PendingRespawn { enemy = enemy, timer = data.respawnDelay });
     }
 
-    void SpawnAt(Transform point)
+    bool TrySpawnAt(Transform point)
     {
+        if (data == null || point == null) return false;
+        if (totalSpawned >= data.totalCount) return false;
+        if (active.Count >= effectiveMaxAlive) return false;
+        if (IsPointOccupied(point)) return false;
+
         EnemyAI enemy = GetInactiveFromPool();
-        if (enemy == null || point == null) return;
+        if (enemy == null)
+        {
+            if (!poolExhaustedWarned)
+            {
+                poolExhaustedWarned = true;
+                Debug.LogWarning($"[EnemySpawner] {name} 物件池已無可用敵人（池容量 {pool.Count}、存活 {active.Count}），本次生成延後", this);
+            }
+            return false;
+        }
 
         Vector3 pos = point.position;
         pos.y = 0f;
@@ -102,8 +199,9 @@ public class EnemySpawner : MonoBehaviour
         enemy.gameObject.SetActive(true);
         active.Add(enemy);
         enemy.Spawn(playerTarget, playerTarget != null ? playerTarget.GetComponent<Health>() : null,
-            gameManager, this, pos, rot);
+            gameManager, this, pos, rot, data.spawnProtectionTime);
         totalSpawned++;
+        return true;
     }
 
     EnemyAI GetInactiveFromPool()
@@ -115,25 +213,33 @@ public class EnemySpawner : MonoBehaviour
         return null;
     }
 
-    // 優先選目前沒有存活敵人佔用的生成點
+    bool IsPointOccupied(Transform point)
+    {
+        for (int i = 0; i < active.Count; i++)
+        {
+            var e = active[i];
+            if (e == null || !e.gameObject.activeSelf || !e.IsAlive) continue;
+            Vector3 d = e.transform.position - point.position;
+            d.y = 0f;
+            if (d.sqrMagnitude < 0.8f * 0.8f) return true;
+        }
+        return false;
+    }
+
+    // 只從未被存活敵人佔用的生成點中隨機挑一個；沒有空點回 null（不重疊）
     Transform ChooseSpawnPoint()
     {
         if (spawnPoints == null || spawnPoints.Length == 0) return null;
-        var free = new List<Transform>();
-        foreach (var p in spawnPoints)
+        Transform chosen = null;
+        int freeCount = 0;
+        for (int i = 0; i < spawnPoints.Length; i++)
         {
-            bool occupied = false;
-            foreach (var e in active)
-            {
-                if (e == null || !e.gameObject.activeSelf || !e.IsAlive) continue;
-                Vector3 d = e.transform.position - p.position;
-                d.y = 0f;
-                if (d.sqrMagnitude < 0.8f * 0.8f) { occupied = true; break; }
-            }
-            if (!occupied) free.Add(p);
+            var p = spawnPoints[i];
+            if (p == null || IsPointOccupied(p)) continue;
+            freeCount++;
+            if (Random.Range(0, freeCount) == 0) chosen = p;
         }
-        if (free.Count > 0) return free[Random.Range(0, free.Count)];
-        return spawnPoints[Random.Range(0, spawnPoints.Length)];
+        return chosen;
     }
 
     int[] ShuffledIndices(int count)

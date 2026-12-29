@@ -1,19 +1,15 @@
 using UnityEngine;
 
 // 玩家移動、轉向、閃避（CharacterController 驅動，Root Motion 關閉）
+// 數值來自 PlayerData（ScriptableObject，唯讀）；執行期狀態留在此元件
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
-    [Header("移動")]
-    [SerializeField] float moveSpeed = 5.5f;
-    [SerializeField] float turnSpeedDegPerSec = 720f;
-    [SerializeField] float gravity = -20f;
+    [Header("資料")]
+    [SerializeField] PlayerData data;
 
-    [Header("閃避")]
-    [SerializeField] float dodgeSpeed = 12f;
-    [SerializeField] float dodgeDuration = 0.35f;
-    [SerializeField] float dodgeCooldown = 0.8f;   // 閃避結束後起算
-    [SerializeField] float hitStunDuration = 0.6f; // 受擊中（技能不可施放）
+    [Header("物理")]
+    [SerializeField] float gravity = -20f;
 
     [Header("參照")]
     [SerializeField] GameInput input;
@@ -38,7 +34,7 @@ public class PlayerController : MonoBehaviour
     public bool IsHitStunned => hitStunTimer > 0f;
     // 閃避全程無敵幀
     public bool IsInvulnerable => IsDodging;
-    // 連擊判定幀之後允許用閃避取消後搖
+    // 連續判定幀之後允許用閃避取消後搖
     public bool IsDodgeReady => !IsDodging && dodgeCooldownTimer <= 0f && !InputLocked
         && (!MovementLocked || (combat != null && combat.CanDodgeCancel));
     public float DodgeCooldownRemaining => dodgeCooldownTimer;
@@ -49,10 +45,17 @@ public class PlayerController : MonoBehaviour
     void Awake()
     {
         controller = GetComponent<CharacterController>();
+        if (data == null)
+        {
+            Debug.LogError($"[PlayerController] {name} 缺少 PlayerData 參照", this);
+            enabled = false;
+            return;
+        }
         if (cameraTransform == null && Camera.main != null)
             cameraTransform = Camera.main.transform;
         if (health != null)
         {
+            health.Initialize(data.maxHealth);
             health.OnDamaged += HandleDamaged;
             health.OnDied += HandleDied;
         }
@@ -69,6 +72,7 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        if (data == null) return;
         float dt = Time.deltaTime;
         if (hitStunTimer > 0f) hitStunTimer -= dt;
 
@@ -107,7 +111,7 @@ public class PlayerController : MonoBehaviour
 
         Vector2 raw = input.Move;
         Vector3 dir = CameraRelativeDirection(raw);
-        PlanarVelocity = dir * moveSpeed;
+        PlanarVelocity = dir * data.moveSpeed;
 
         if (dir.sqrMagnitude > 0.0001f)
             transform.rotation = RotateToward(transform.rotation, dir, dt);
@@ -116,14 +120,14 @@ public class PlayerController : MonoBehaviour
     void TickDodge(float dt)
     {
         dodgeTimer -= dt;
-        PlanarVelocity = dodgeDir * dodgeSpeed;
+        PlanarVelocity = dodgeDir * data.dodgeSpeed;
         // 閃避期間不轉向，讓四方向動畫（前後左右）依原本朝向播放
 
         if (dodgeTimer <= 0f)
         {
             IsDodging = false;
             PlanarVelocity = Vector3.zero;
-            dodgeCooldownTimer = dodgeCooldown;
+            dodgeCooldownTimer = data.dodgeCooldown;
             if (health != null) health.Invulnerable = false;
         }
     }
@@ -138,7 +142,7 @@ public class PlayerController : MonoBehaviour
             dir = transform.forward;
         dodgeDir = dir.normalized;
         IsDodging = true;
-        dodgeTimer = dodgeDuration;
+        dodgeTimer = data.dodgeDuration;
         if (health != null) health.Invulnerable = true;
 
         if (animator != null)
@@ -179,13 +183,14 @@ public class PlayerController : MonoBehaviour
     Quaternion RotateToward(Quaternion current, Vector3 dir, float dt)
     {
         Quaternion target = Quaternion.LookRotation(dir, Vector3.up);
-        return Quaternion.RotateTowards(current, target, turnSpeedDegPerSec * dt);
+        return Quaternion.RotateTowards(current, target, data.turnSpeed * dt);
     }
 
     void HandleDamaged()
     {
+        if (data == null) return;
         if (health.IsAlive)
-            hitStunTimer = hitStunDuration;
+            hitStunTimer = data.hitStunTime;
         if (hitFlash != null && health.IsAlive)
             hitFlash.FlashWhite(0.08f);
         if (animator != null && health.IsAlive)

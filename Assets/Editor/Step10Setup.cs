@@ -13,6 +13,7 @@ public static class Step10Setup
     public static void Build()
     {
         var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        DataAssetSetup.EnsureAssetsAndBindExisting();
 
         // --- 相機：半徑 10、FOV 55、預設俯角 25°、Deoccluder（牆邊不拉過近）---
         var rig = GameObject.Find("CameraRig");
@@ -101,6 +102,7 @@ public static class Step10Setup
             }
         }
 
+        EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log($"[Step10Setup] done: orbital.Radius={orbital.Radius} fov={vcam.Lens.FieldOfView} sky={SkyColor}");

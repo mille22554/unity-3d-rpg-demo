@@ -2,8 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // 玩家戰鬥：三連擊狀態、輸入緩衝、軟性索敵、命中判定、技能冷卻（技能邏輯於步驟 5 接上）
+// 數值來自 PlayerData（ScriptableObject，唯讀）；執行期狀態留在此元件
 public class PlayerCombat : MonoBehaviour
 {
+    [Header("資料")]
+    [SerializeField] PlayerData data;
+
     [Header("參照")]
     [SerializeField] GameInput input;
     [SerializeField] PlayerController controller;
@@ -12,36 +16,10 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] LayerMask enemyMask;
     [SerializeField] Transform cameraTransform;
 
-    [Header("三連擊")]
+    [Header("動畫與特效")]
     [SerializeField] AnimationClip[] attackClips = new AnimationClip[3];
-    [SerializeField] float attackSpeed = 1.7f;
-    [SerializeField] float[] comboDamage = { 10f, 12f, 18f };
-    [SerializeField] float inputBuffer = 0.25f;
-    [SerializeField] float comboResetGrace = 0.15f;
-    [SerializeField] float stepDistance = 0.3f;
-
-    [Header("命中判定")]
-    [SerializeField] float hitCenterOffset = 1.0f;
-    [SerializeField] float hitRadius = 1.2f;
-    [SerializeField] float hitHeight = 0.9f;
-    [SerializeField] float thirdHitKnockback = 4f;
-    [SerializeField] float thirdHitKnockbackDuration = 0.2f;
-
-    [Header("軟性索敵")]
-    [SerializeField] float softAimRadius = 3f;
-    [SerializeField] float softAimAngle = 60f;   // 扇形全角（前方 ±30°）
-
-    [Header("技能")]
-    [SerializeField] float skillDamage = 25f;
-    [SerializeField] float skillRadius = 3f;
-    [SerializeField] float skillHitDelay = 0.25f;
-    [SerializeField] float skillLockDuration = 0.8f;
-    [SerializeField] float skillCooldown = 6f;
-    [SerializeField] float skillKnockback = 6f;
-    [SerializeField] float skillKnockbackDuration = 0.25f;
     [SerializeField] ParticleSystem skillVfx;
     [SerializeField] Unity.Cinemachine.CinemachineImpulseSource impulseSource;
-    [SerializeField] float skillImpulseForce = 0.15f;
 
     CharacterController charController;
     Collider[] overlapBuffer = new Collider[24];
@@ -63,14 +41,22 @@ public class PlayerCombat : MonoBehaviour
     public int ComboIndex => comboIndex;
     public bool IsSkilling => isSkilling;
     public float SkillCooldownRemaining => skillCooldownTimer;
-    public float SkillCooldownTotal => skillCooldown;
+    public float SkillCooldownTotal => data != null ? data.skillCooldown : 0f;
     public bool IsSkillReady => skillCooldownTimer <= 0f;
     // 揮擊判定幀之後才允許用閃避／技能取消後搖
     public bool CanDodgeCancel => isAttacking && hitApplied;
-    public Vector3 HitCenter => transform.position + Vector3.up * hitHeight + transform.forward * hitCenterOffset;
+    public Vector3 HitCenter => data != null
+        ? transform.position + Vector3.up * data.hitHeight + transform.forward * data.hitForwardOffset
+        : transform.position;
 
     void Awake()
     {
+        if (data == null)
+        {
+            Debug.LogError($"[PlayerCombat] {name} 缺少 PlayerData 參照", this);
+            enabled = false;
+            return;
+        }
         charController = GetComponent<CharacterController>();
         if (cameraTransform == null && Camera.main != null)
             cameraTransform = Camera.main.transform;
@@ -92,6 +78,7 @@ public class PlayerCombat : MonoBehaviour
 
     void Update()
     {
+        if (data == null) return;
         float dt = Time.deltaTime;
         if (skillCooldownTimer > 0f) skillCooldownTimer -= dt;
 
@@ -103,15 +90,15 @@ public class PlayerCombat : MonoBehaviour
         if (isSkilling)
         {
             skillTimer += dt;
-            // 施放後 0.25s 單次範圍結算 + 鏡頭震動
-            if (!skillHitApplied && skillTimer >= skillHitDelay)
+            // 施放後延遲單次範圍結算 + 鏡頭震動
+            if (!skillHitApplied && skillTimer >= data.skillDelay)
             {
                 skillHitApplied = true;
                 DoSkillHit();
                 if (impulseSource != null)
-                    impulseSource.GenerateImpulseWithForce(skillImpulseForce);
+                    impulseSource.GenerateImpulseWithForce(data.skillImpulseForce);
             }
-            if (skillTimer >= skillLockDuration)
+            if (skillTimer >= data.skillMovementLockTime)
                 EndSkill();
             return;
         }
@@ -125,7 +112,7 @@ public class PlayerCombat : MonoBehaviour
             attackElapsed += dt;
             // 每段攻擊向前小踏步（總位移 stepDistance）
             if (charController != null && segmentDuration > 0f)
-                charController.Move(transform.forward * (stepDistance / segmentDuration * dt));
+                charController.Move(transform.forward * (data.stepDistance / segmentDuration * dt));
 
             if (attackElapsed >= segmentDuration)
                 EndSegment();
@@ -143,7 +130,7 @@ public class PlayerCombat : MonoBehaviour
 
     void TryConsumeBufferedAttack()
     {
-        if (Time.time - bufferedAttackTime > inputBuffer) return;
+        if (Time.time - bufferedAttackTime > data.inputBufferTime) return;
         if (controller.InputLocked || controller.IsDodging || !health.IsAlive) return;
 
         // 寬限期內接續下一段，否則從第一段開始
@@ -153,15 +140,15 @@ public class PlayerCombat : MonoBehaviour
 
     void EndSegment()
     {
-        // 上一段結束前 0.25 秒內有按鍵 → 直接接下一段
-        if (Time.time - bufferedAttackTime <= inputBuffer)
+        // 上一段結束前緩衝時間內有按鍵 → 直接接下一段
+        if (Time.time - bufferedAttackTime <= data.inputBufferTime)
         {
             StartAttack((comboIndex + 1) % 3);
             return;
         }
         isAttacking = false;
         controller.MovementLocked = false;
-        graceTimer = comboResetGrace;
+        graceTimer = data.comboResetGrace;
     }
 
     void StartAttack(int index)
@@ -175,7 +162,7 @@ public class PlayerCombat : MonoBehaviour
         bufferedAttackTime = -999f;
         hitThisSwing.Clear();
         segmentDuration = attackClips != null && attackClips[index] != null
-            ? attackClips[index].length / attackSpeed
+            ? attackClips[index].length / data.attackSpeed
             : 0.6f;
         controller.MovementLocked = true;
         if (AudioManager.Instance != null) AudioManager.Instance.PlaySwing();
@@ -189,7 +176,7 @@ public class PlayerCombat : MonoBehaviour
         }
     }
 
-    // 3m 內、前方 60° 扇形內最近的敵人 → 面向它；否則面向輸入方向或維持原朝向
+    // 軟性索敵半徑/角度內最近的敵人 → 面向它；否則面向輸入方向或維持原朝向
     void ApplySoftAim()
     {
         Vector3 desired = transform.forward;
@@ -214,9 +201,9 @@ public class PlayerCombat : MonoBehaviour
     {
         bestDir = Vector3.zero;
         Vector3 origin = transform.position;
-        int count = Physics.OverlapSphereNonAlloc(origin + Vector3.up * hitHeight, softAimRadius, overlapBuffer, enemyMask, QueryTriggerInteraction.Ignore);
+        int count = Physics.OverlapSphereNonAlloc(origin + Vector3.up * data.hitHeight, data.softAimRadius, overlapBuffer, enemyMask, QueryTriggerInteraction.Ignore);
         float bestDist = float.MaxValue;
-        float halfAngle = softAimAngle * 0.5f;
+        float halfAngle = data.softAimAngle * 0.5f;
 
         for (int i = 0; i < count; i++)
         {
@@ -228,7 +215,7 @@ public class PlayerCombat : MonoBehaviour
             Vector3 to = col.transform.position - origin;
             to.y = 0f;
             float dist = to.magnitude;
-            if (dist < 0.001f || dist > softAimRadius) continue;
+            if (dist < 0.001f || dist > data.softAimRadius) continue;
             if (Vector3.Angle(transform.forward, to) > halfAngle) continue;
             if (dist < bestDist)
             {
@@ -249,12 +236,13 @@ public class PlayerCombat : MonoBehaviour
 
     void DoMeleeHit()
     {
+        if (data == null) return;
         Vector3 center = HitCenter;
-        int count = Physics.OverlapSphereNonAlloc(center, hitRadius, overlapBuffer, enemyMask, QueryTriggerInteraction.Ignore);
-        float damage = comboDamage != null && comboDamage.Length > 0
-            ? comboDamage[Mathf.Clamp(comboIndex, 0, comboDamage.Length - 1)]
-            : 10f;
-        float knockback = comboIndex == 2 ? thirdHitKnockback : 0f;
+        int count = Physics.OverlapSphereNonAlloc(center, data.hitRadius, overlapBuffer, enemyMask, QueryTriggerInteraction.Ignore);
+        float damage = data.comboDamages != null && data.comboDamages.Length > 0
+            ? data.comboDamages[Mathf.Clamp(comboIndex, 0, data.comboDamages.Length - 1)]
+            : 0f;
+        float knockback = comboIndex == 2 ? data.thirdHitKnockbackForce : 0f;
 
         for (int i = 0; i < count; i++)
         {
@@ -268,7 +256,7 @@ public class PlayerCombat : MonoBehaviour
             Vector3 dir = col.transform.position - transform.position;
             dir.y = 0f;
             dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : transform.forward;
-            if (damageable.TakeDamage(damage, dir, knockback, thirdHitKnockbackDuration))
+            if (damageable.TakeDamage(damage, dir, knockback, data.thirdHitKnockbackDuration))
             {
                 if (AudioManager.Instance != null) AudioManager.Instance.PlayHit();
                 if (HitSparkPool.Instance != null) HitSparkPool.Instance.PlayAt(col.bounds.center);
@@ -279,7 +267,7 @@ public class PlayerCombat : MonoBehaviour
     // ---- 技能：Q 旋風斬 ----
     void TryCastSkill()
     {
-        if (health == null || !health.IsAlive) return;
+        if (data == null || health == null || !health.IsAlive) return;
         if (controller.InputLocked || controller.IsDodging) return;
         if (isSkilling || skillCooldownTimer > 0f) return;
         // 受擊中（hitStun 期間）不可施放；不使用 Animator 狀態名稱判定（避免動畫狀態時序誤擋）
@@ -301,7 +289,7 @@ public class PlayerCombat : MonoBehaviour
         isSkilling = true;
         skillHitApplied = false;
         skillTimer = 0f;
-        skillCooldownTimer = skillCooldown; // 冷卻從施放起算
+        skillCooldownTimer = data.skillCooldown; // 冷卻從施放起算
         controller.MovementLocked = true;
 
         if (skillVfx != null) skillVfx.Play();
@@ -315,8 +303,8 @@ public class PlayerCombat : MonoBehaviour
 
     void DoSkillHit()
     {
-        Vector3 center = transform.position + Vector3.up * hitHeight;
-        int count = Physics.OverlapSphereNonAlloc(center, skillRadius, overlapBuffer, enemyMask, QueryTriggerInteraction.Ignore);
+        Vector3 center = transform.position + Vector3.up * data.hitHeight;
+        int count = Physics.OverlapSphereNonAlloc(center, data.skillRadius, overlapBuffer, enemyMask, QueryTriggerInteraction.Ignore);
         hitThisSwing.Clear();
 
         for (int i = 0; i < count; i++)
@@ -330,7 +318,7 @@ public class PlayerCombat : MonoBehaviour
             Vector3 dir = col.transform.position - transform.position;
             dir.y = 0f;
             dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : transform.forward;
-            if (damageable.TakeDamage(skillDamage, dir, skillKnockback, skillKnockbackDuration))
+            if (damageable.TakeDamage(data.skillDamage, dir, data.skillKnockbackForce, data.skillKnockbackDuration))
             {
                 if (AudioManager.Instance != null) AudioManager.Instance.PlayHit();
                 if (HitSparkPool.Instance != null) HitSparkPool.Instance.PlayAt(col.bounds.center);

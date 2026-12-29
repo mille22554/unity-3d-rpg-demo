@@ -4,42 +4,21 @@ using UnityEngine;
 public enum EnemyState { Spawn, Chase, Windup, Attack, Recover, HitStun, Dead }
 
 // 敵人 AI：狀態機（enum + switch）、追擊、攻擊節奏、受擊打斷、擊退、分離推開
+// 數值來自 EnemyData（ScriptableObject，唯讀）；執行期狀態留在此元件
 [RequireComponent(typeof(CharacterController))]
 public class EnemyAI : MonoBehaviour
 {
+    [Header("資料")]
+    [SerializeField] EnemyData data;
+
     [Header("參照")]
     [SerializeField] Animator animator;
     [SerializeField] Health health;
     [SerializeField] HitFlash hitFlash;
     [SerializeField] LayerMask playerMask;
 
-    [Header("移動")]
-    [SerializeField] float moveSpeed = 3.2f;
-    [SerializeField] float turnSpeedDegPerSec = 540f;
-    [SerializeField] float stopDistance = 1.4f;
+    [Header("物理")]
     [SerializeField] float gravity = -20f;
-
-    [Header("攻擊")]
-    [SerializeField] float attackRange = 1.6f;
-    [SerializeField] float windupDuration = 0.6f;
-    [SerializeField] float attackStateDuration = 0.05f;
-    [SerializeField] float recoverDuration = 0.8f;
-    [SerializeField] float attackCooldown = 1.2f;
-    [SerializeField] float interruptedCooldown = 0.6f;
-    [SerializeField] float attackHitCenterOffset = 1.0f;
-    [SerializeField] float attackHitRadius = 1.4f;
-    [SerializeField] float attackHitHeight = 0.9f;
-    [SerializeField] float attackDamage = 10f;
-
-    [Header("受擊")]
-    [SerializeField] float hitStunDuration = 0.3f;
-
-    [Header("生成")]
-    [SerializeField] float spawnDuration = 0.5f;
-
-    [Header("敵人間距分離")]
-    [SerializeField] float separationRadius = 0.9f;
-    [SerializeField] float separationSpeed = 2.5f;
 
     [Header("前搖提示")]
     [SerializeField] Color windupEmission = new Color(1f, 0.25f, 0.1f);
@@ -72,6 +51,13 @@ public class EnemyAI : MonoBehaviour
     void Awake()
     {
         controller = GetComponent<CharacterController>();
+        if (data == null)
+        {
+            Debug.LogError($"[EnemyAI] {name} 缺少 EnemyData 參照", this);
+            enabled = false;
+            return;
+        }
+        EnsureHealthInitialized();
         if (health != null)
         {
             health.OnDamaged += HandleDamaged;
@@ -98,10 +84,18 @@ public class EnemyAI : MonoBehaviour
         }
     }
 
+    void EnsureHealthInitialized()
+    {
+        if (health == null || data == null) return;
+        if (!health.IsInitialized || !Mathf.Approximately(health.MaxHealth, data.maxHealth))
+            health.Initialize(data.maxHealth);
+    }
+
     // 由 EnemySpawner 呼叫（物件池重用時完整重置）
     public void Spawn(Transform targetTransform, Health targetHp, GameManager gm, EnemySpawner sp,
-        Vector3 position, Quaternion rotation)
+        Vector3 position, Quaternion rotation, float spawnProtectionTime)
     {
+        if (data == null) return;
         target = targetTransform;
         targetHealth = targetHp;
         gameManager = gm;
@@ -112,15 +106,16 @@ public class EnemyAI : MonoBehaviour
         knockTimer = 0f;
         knockSpeed = 0f;
         cooldownTimer = 0f;
-        stateTimer = spawnDuration;
+        stateTimer = Mathf.Max(0f, spawnProtectionTime);
 
         if (health != null)
         {
+            EnsureHealthInitialized();
             health.ResetHealth();
-            health.Invulnerable = true; // 生成後 0.5s 不可攻擊
+            health.Invulnerable = true; // 生成後 spawnProtectionTime 秒不可攻擊
         }
         if (hitFlash != null) hitFlash.Clear();
-        if (controller != null) controller.enabled = false; // 生成後 0.5s 無碰撞
+        if (controller != null) controller.enabled = false; // 生成後 spawnProtectionTime 秒無碰撞
 
         if (animator != null)
         {
@@ -140,6 +135,7 @@ public class EnemyAI : MonoBehaviour
 
     void Update()
     {
+        if (data == null) return;
         float dt = Time.deltaTime;
 
         if (state == EnemyState.Dead) return;
@@ -196,13 +192,13 @@ public class EnemyAI : MonoBehaviour
 
         Vector3 move = Vector3.zero;
         transform.rotation = Quaternion.RotateTowards(transform.rotation,
-            Quaternion.LookRotation(dir, Vector3.up), turnSpeedDegPerSec * dt);
+            Quaternion.LookRotation(dir, Vector3.up), data.turnSpeed * dt);
 
-        if (dist > stopDistance)
+        if (dist > data.stopDistance)
         {
-            move = dir * moveSpeed;
+            move = dir * data.moveSpeed;
         }
-        else if (dist <= attackRange && cooldownTimer <= 0f)
+        else if (dist <= data.attackRange && cooldownTimer <= 0f)
         {
             EnterWindup();
             return;
@@ -234,7 +230,7 @@ public class EnemyAI : MonoBehaviour
     void EnterAttack()
     {
         state = EnemyState.Attack;
-        stateTimer = attackStateDuration;
+        stateTimer = data.attackStateDuration;
         DoAttackHit(); // 判定瞬間結算
     }
 
@@ -245,7 +241,7 @@ public class EnemyAI : MonoBehaviour
         if (stateTimer <= 0f)
         {
             state = EnemyState.Recover;
-            stateTimer = recoverDuration;
+            stateTimer = data.recoverTime;
         }
     }
 
@@ -255,7 +251,7 @@ public class EnemyAI : MonoBehaviour
         ApplyMove(knockVelocity, dt);
         if (stateTimer <= 0f)
         {
-            cooldownTimer = attackCooldown;
+            cooldownTimer = data.attackCooldown;
             EnterChase();
         }
     }
@@ -271,7 +267,7 @@ public class EnemyAI : MonoBehaviour
     void EnterWindup()
     {
         state = EnemyState.Windup;
-        stateTimer = windupDuration;
+        stateTimer = data.windupTime;
         if (animator != null)
         {
             animator.SetFloat("Speed", 0f);
@@ -290,8 +286,8 @@ public class EnemyAI : MonoBehaviour
 
     void DoAttackHit()
     {
-        Vector3 center = transform.position + Vector3.up * attackHitHeight + transform.forward * attackHitCenterOffset;
-        int count = Physics.OverlapSphereNonAlloc(center, attackHitRadius, attackBuffer, playerMask, QueryTriggerInteraction.Ignore);
+        Vector3 center = transform.position + Vector3.up * data.attackHitHeight + transform.forward * data.attackForwardOffset;
+        int count = Physics.OverlapSphereNonAlloc(center, data.attackRadius, attackBuffer, playerMask, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < count; i++)
         {
             var col = attackBuffer[i];
@@ -301,7 +297,7 @@ public class EnemyAI : MonoBehaviour
             Vector3 dir = col.transform.position - transform.position;
             dir.y = 0f;
             dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : transform.forward;
-            damageable.TakeDamage(attackDamage, dir, 0f, 0f);
+            damageable.TakeDamage(data.attackDamage, dir, 0f, 0f);
         }
     }
 
@@ -318,13 +314,13 @@ public class EnemyAI : MonoBehaviour
             Vector3 d = pos - other.transform.position;
             d.y = 0f;
             float dist = d.magnitude;
-            if (dist > 0.001f && dist < separationRadius)
-                push += d / dist * (1f - dist / separationRadius);
+            if (dist > 0.001f && dist < data.separationRadius)
+                push += d / dist * (1f - dist / data.separationRadius);
         }
         if (push.sqrMagnitude > 0.0001f)
         {
             if (push.magnitude > 1f) push.Normalize();
-            return push * separationSpeed;
+            return push * data.separationSpeed;
         }
         return Vector3.zero;
     }
@@ -354,6 +350,7 @@ public class EnemyAI : MonoBehaviour
 
     void HandleDamaged()
     {
+        if (data == null) return;
         if (state == EnemyState.Dead || state == EnemyState.Spawn) return;
         if (health == null) return;
         if (!health.IsAlive)
@@ -374,15 +371,15 @@ public class EnemyAI : MonoBehaviour
             knockTimer = knockDuration;
         }
 
-        // 打斷前搖 → 攻擊冷卻 0.6s
+        // 打斷前搖 → 攻擊冷卻
         if (state == EnemyState.Windup)
-            cooldownTimer = interruptedCooldown;
+            cooldownTimer = data.interruptedCooldown;
 
         ClearWindupVisual();
         // 受擊閃白 0.08s（先清脈動底色，再閃白；結束後回到黑色，不殘留）
         if (hitFlash != null) hitFlash.FlashWhite(0.08f);
         state = EnemyState.HitStun;
-        stateTimer = hitStunDuration;
+        stateTimer = data.hitStunTime;
         if (animator != null)
         {
             animator.SetFloat("Speed", 0f);

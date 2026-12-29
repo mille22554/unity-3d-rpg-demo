@@ -73,7 +73,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ecdbcabada6b9c641b6f0c9a7e72ad73, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 40
 --- !u!114 &7500770397298945895
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -99,30 +98,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 01bd3e35cf5b6a84a93b06d44f006b3d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  data: {fileID: 11400000, guid: 391af7e36ea7beb4d9dbc233f2cf9efd, type: 2}
   animator: {fileID: 6023332659480798935}
   health: {fileID: 8635210394938587482}
   hitFlash: {fileID: 7500770397298945895}
   playerMask:
     serializedVersion: 2
     m_Bits: 64
-  moveSpeed: 3.2
-  turnSpeedDegPerSec: 540
-  stopDistance: 1.4
   gravity: -20
-  attackRange: 1.6
-  windupDuration: 0.6
-  attackStateDuration: 0.05
-  recoverDuration: 0.8
-  attackCooldown: 1.2
-  interruptedCooldown: 0.6
-  attackHitCenterOffset: 1
-  attackHitRadius: 1.4
-  attackHitHeight: 0.9
-  attackDamage: 10
-  hitStunDuration: 0.3
-  spawnDuration: 0.5
-  separationRadius: 0.9
-  separationSpeed: 2.5
   windupEmission: {r: 1, g: 0.25, b: 0.1, a: 1}
   windupBlinkSpeed: 14
 --- !u!1001 &215531277067754310

@@ -50,6 +50,7 @@ public static class HudSetup
     public static void Build()
     {
         var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        DataAssetSetup.EnsureAssetsAndBindExisting();
 
         var player = GameObject.Find("Player");
         var gameInput = player.GetComponent<GameInput>();
@@ -234,6 +235,7 @@ public static class HudSetup
         SetField(hud, "resumeButton", resumeBtn);
         SetField(hud, "pauseRestartButton", pauseRestartBtn);
 
+        EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log("[HudSetup] HUD(step10 style) + IntroCamera built, scene saved");

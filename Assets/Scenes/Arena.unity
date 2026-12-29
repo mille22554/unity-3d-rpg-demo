@@ -16255,6 +16255,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aec11f0cd97c71e40a03c7864075039d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  data: {fileID: 11400000, guid: ce2799513a61c0a41aeecded97e9ee53, type: 2}
   input: {fileID: 857879882}
   controller: {fileID: 857879887}
   animator: {fileID: 955164800}
@@ -16267,31 +16268,8 @@ MonoBehaviour:
   - {fileID: 4043807988371827432, guid: 263bc144c26923e4881abae819a0c151, type: 3}
   - {fileID: 5034251128425565466, guid: 263bc144c26923e4881abae819a0c151, type: 3}
   - {fileID: -8653722278162725603, guid: 263bc144c26923e4881abae819a0c151, type: 3}
-  attackSpeed: 1.7
-  comboDamage:
-  - 10
-  - 12
-  - 18
-  inputBuffer: 0.25
-  comboResetGrace: 0.15
-  stepDistance: 0.3
-  hitCenterOffset: 1
-  hitRadius: 1.2
-  hitHeight: 0.9
-  thirdHitKnockback: 4
-  thirdHitKnockbackDuration: 0.2
-  softAimRadius: 3
-  softAimAngle: 60
-  skillDamage: 25
-  skillRadius: 3
-  skillHitDelay: 0.25
-  skillLockDuration: 0.8
-  skillCooldown: 6
-  skillKnockback: 6
-  skillKnockbackDuration: 0.25
   skillVfx: {fileID: 734250517}
   impulseSource: {fileID: 857879885}
-  skillImpulseForce: 0.15
 --- !u!114 &857879885
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16357,7 +16335,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ecdbcabada6b9c641b6f0c9a7e72ad73, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 100
 --- !u!114 &857879887
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16370,13 +16347,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ee410c90a59dbeb48be5cdc4d930b462, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  moveSpeed: 5.5
-  turnSpeedDegPerSec: 720
+  data: {fileID: 11400000, guid: ce2799513a61c0a41aeecded97e9ee53, type: 2}
   gravity: -20
-  dodgeSpeed: 12
-  dodgeDuration: 0.35
-  dodgeCooldown: 0.8
-  hitStunDuration: 0.6
   input: {fileID: 857879882}
   cameraTransform: {fileID: 1118129871}
   animator: {fileID: 955164800}
@@ -17525,10 +17497,7 @@ MonoBehaviour:
   - {fileID: 874860077}
   gameManager: {fileID: 604150974}
   playerTarget: {fileID: 857879883}
-  poolSize: 3
-  maxTotal: 8
-  initialSpawnCount: 3
-  respawnDelay: 1
+  data: {fileID: 11400000, guid: 4d777fe274f5d6c45a6dad78cf72920a, type: 2}
 --- !u!4 &967457223
 Transform:
   m_ObjectHideFlags: 0

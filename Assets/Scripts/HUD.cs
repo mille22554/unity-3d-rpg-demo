@@ -88,8 +88,11 @@ public class HUD : MonoBehaviour
             pauseRestartButton.onClick.AddListener(PlayUiClick);
         }
 
-        ApplyHealth(playerHealth != null ? playerHealth.CurrentHealth : 100f,
-            playerHealth != null ? playerHealth.MaxHealth : 100f);
+        // 訂閱後主動讀取目前血量（不寫死初始值；max<=0 時 fill=0）
+        if (playerHealth != null)
+            ApplyHealth(playerHealth.CurrentHealth, playerHealth.MaxHealth);
+        else
+            ApplyHealth(0f, 0f);
         if (gameManager != null)
             HandleKills(gameManager.Kills, gameManager.TotalEnemies);
         ApplyPhase();

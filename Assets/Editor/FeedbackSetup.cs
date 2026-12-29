@@ -16,6 +16,7 @@ public static class FeedbackSetup
     public static void Build()
     {
         var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        DataAssetSetup.EnsureAssetsAndBindExisting();
         var player = GameObject.Find("Player");
 
         // --- 玩家材質（URP/Lit + _EMISSION keyword，讓閃白 MPB 生效）---
@@ -42,6 +43,7 @@ public static class FeedbackSetup
         // --- HitSparkPool ---
         BuildHitSparkPool();
 
+        EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log("[FeedbackSetup] feedback objects saved");

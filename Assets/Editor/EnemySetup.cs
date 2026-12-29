@@ -22,10 +22,12 @@ public static class EnemySetup
 
     public static void Build()
     {
+        var enemyData = DataAssetSetup.EnsureEnemyData();
+        var spawnerData = DataAssetSetup.EnsureSpawnerData();
         var controller = BuildEnemyAnimator();
         var mat = BuildRedMaterial();
-        BuildEnemyPrefab(controller, mat);
-        BuildSceneObjects();
+        BuildEnemyPrefab(controller, mat, enemyData);
+        BuildSceneObjects(spawnerData);
     }
 
     static AnimatorController BuildEnemyAnimator()
@@ -130,7 +132,7 @@ public static class EnemySetup
         return mat;
     }
 
-    static void BuildEnemyPrefab(AnimatorController controller, Material redMat)
+    static void BuildEnemyPrefab(AnimatorController controller, Material redMat, EnemyData enemyData)
     {
         Directory.CreateDirectory("Assets/Prefabs");
         var root = new GameObject("Enemy");
@@ -144,8 +146,7 @@ public static class EnemySetup
         cc.slopeLimit = 45f;
         cc.skinWidth = 0.02f;
 
-        var health = root.AddComponent<Health>();
-        SetField(health, "maxHealth", 40f);
+        var health = root.AddComponent<Health>(); // maxHealth 由 EnemyData 於 Awake 注入
 
         var hitFlash = root.AddComponent<HitFlash>();
 
@@ -195,6 +196,7 @@ public static class EnemySetup
         }
 
         var ai = root.AddComponent<EnemyAI>();
+        SetField(ai, "data", enemyData);
         SetField(ai, "animator", animator);
         SetField(ai, "health", health);
         SetField(ai, "hitFlash", hitFlash);
@@ -205,7 +207,7 @@ public static class EnemySetup
         Debug.Log("[EnemySetup] prefab saved " + PrefabPath);
     }
 
-    static void BuildSceneObjects()
+    static void BuildSceneObjects(SpawnerData spawnerData)
     {
         var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
@@ -237,13 +239,10 @@ public static class EnemySetup
 
         var prefabGo = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
         var enemyAI = prefabGo.GetComponent<EnemyAI>();
+        SetField(spawner, "data", spawnerData);
         SetField(spawner, "enemyPrefab", enemyAI);
         SetField(spawner, "gameManager", gm);
         SetField(spawner, "playerTarget", player.transform);
-        SetIntField(spawner, "poolSize", 3);
-        SetIntField(spawner, "maxTotal", 8);
-        SetIntField(spawner, "initialSpawnCount", 3);
-        SetFloatField(spawner, "respawnDelay", 1.0f);
 
         var spawnPointsRoot = GameObject.Find("Arena/SpawnPoints");
         var points = new Object[4];
@@ -255,6 +254,7 @@ public static class EnemySetup
         }
         SetArrayField(spawner, "spawnPoints", points);
 
+        EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log("[EnemySetup] scene objects saved");

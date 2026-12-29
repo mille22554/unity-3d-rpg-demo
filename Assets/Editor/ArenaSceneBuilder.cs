@@ -16,6 +16,7 @@ public static class ArenaSceneBuilder
 
     public static void Build()
     {
+        DataAssetSetup.EnsureAssets();
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         SetupEnvironment();

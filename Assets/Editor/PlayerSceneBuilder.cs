@@ -28,6 +28,7 @@ public static class PlayerSceneBuilder
 
         var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputPath);
         if (actions == null) Debug.LogError("[PlayerSceneBuilder] 找不到 " + InputPath);
+        var playerData = DataAssetSetup.EnsurePlayerData();
 
         // --- 玩家 ---
         var start = GameObject.Find("PlayerStart");
@@ -50,10 +51,10 @@ public static class PlayerSceneBuilder
         var gameInput = player.AddComponent<GameInput>();
         SetField(gameInput, "actions", actions);
 
-        var health = player.AddComponent<Health>();
-        SetField(health, "maxHealth", 100f);
+        var health = player.AddComponent<Health>(); // maxHealth 由 PlayerData 於 Awake 注入
 
         var controller = player.AddComponent<PlayerController>();
+        SetField(controller, "data", playerData);
         SetField(controller, "input", gameInput);
         SetField(controller, "cameraTransform", Camera.main != null ? Camera.main.transform : null);
         SetField(controller, "health", health);
@@ -75,6 +76,7 @@ public static class PlayerSceneBuilder
 
         // --- 戰鬥與動畫事件轉發 ---
         var combat = player.AddComponent<PlayerCombat>();
+        SetField(combat, "data", playerData);
         SetField(combat, "input", gameInput);
         SetField(combat, "controller", controller);
         SetField(combat, "animator", animator);
@@ -154,6 +156,7 @@ public static class PlayerSceneBuilder
         listener.ChannelMask = 1;
         listener.Gain = 1f;
 
+        EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log("[PlayerSceneBuilder] player+camera saved to " + ScenePath);

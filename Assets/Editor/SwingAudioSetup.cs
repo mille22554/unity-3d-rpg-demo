@@ -13,6 +13,7 @@ public static class SwingAudioSetup
     public static void Build()
     {
         var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        DataAssetSetup.EnsureAssetsAndBindExisting();
         var am = GameObject.Find("AudioManager").GetComponent<AudioManager>();
         var so = new SerializedObject(am);
 
@@ -49,6 +50,7 @@ public static class SwingAudioSetup
             Debug.Log($"[CombatAudioSetup] {g}=[{Names(g)}] vol={so2.FindProperty(g + ".volume").floatValue} pitch={so2.FindProperty(g + ".pitchMin").floatValue}-{so2.FindProperty(g + ".pitchMax").floatValue}");
         }
 
+        EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log("[CombatAudioSetup] saved");

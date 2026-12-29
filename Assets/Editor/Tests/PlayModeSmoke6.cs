@@ -24,6 +24,21 @@ public static class PlayModeSmoke6
     static bool dodged;
     static bool windupDuringCooldown;
     static double nextDiag;
+    static int failures;
+    static EnemyData enemyData;
+
+    static void Check(bool condition, string message)
+    {
+        if (condition)
+        {
+            Debug.Log("[Smoke6][ASSERT] PASS " + message);
+        }
+        else
+        {
+            failures++;
+            Debug.LogError("[Smoke6][ASSERT] FAIL " + message);
+        }
+    }
 
     [InitializeOnLoadMethod]
     static void Init()
@@ -70,6 +85,33 @@ public static class PlayModeSmoke6
             gameManager = Object.FindFirstObjectByType<GameManager>();
             spawner = Object.FindFirstObjectByType<EnemySpawner>();
             if (gameInput != null) gameInput.editorAnyKeyPressed = true; // 跳過開場鏡頭
+
+            // 三份 ScriptableObject 資產關鍵值斷言
+            enemyData = AssetDatabase.LoadAssetAtPath<EnemyData>("Assets/Data/EnemyData.asset");
+            var playerData = AssetDatabase.LoadAssetAtPath<PlayerData>("Assets/Data/PlayerData.asset");
+            var spawnerData = AssetDatabase.LoadAssetAtPath<SpawnerData>("Assets/Data/SpawnerData.asset");
+            Check(enemyData != null, "EnemyData.asset 可載入");
+            Check(playerData != null, "PlayerData.asset 可載入");
+            Check(spawnerData != null, "SpawnerData.asset 可載入");
+            if (enemyData != null)
+            {
+                Check(Mathf.Approximately(enemyData.maxHealth, 40f), $"EnemyData.maxHealth == 40 (實際 {enemyData.maxHealth})");
+                Check(Mathf.Approximately(enemyData.attackDamage, 10f), $"EnemyData.attackDamage == 10 (實際 {enemyData.attackDamage})");
+            }
+            if (playerData != null)
+            {
+                bool comboOk = playerData.comboDamages != null && playerData.comboDamages.Length == 3 &&
+                    playerData.comboDamages[0] == 10 && playerData.comboDamages[1] == 12 && playerData.comboDamages[2] == 18;
+                Check(comboOk, "PlayerData.comboDamages == [10,12,18]");
+                Check(Mathf.Approximately(playerData.skillDamage, 25f), $"PlayerData.skillDamage == 25 (實際 {playerData.skillDamage})");
+                Check(Mathf.Approximately(playerData.skillCooldown, 6f), $"PlayerData.skillCooldown == 6 (實際 {playerData.skillCooldown})");
+                Check(Mathf.Approximately(playerHealth.MaxHealth, playerData.maxHealth), $"玩家 Health.MaxHealth 來自 PlayerData ({playerHealth.MaxHealth})");
+            }
+            if (spawnerData != null)
+            {
+                Check(spawnerData.totalCount == 8, $"SpawnerData.totalCount == 8 (實際 {spawnerData.totalCount})");
+                Check(spawnerData.maxAlive == 3, $"SpawnerData.maxAlive == 3 (實際 {spawnerData.maxAlive})");
+            }
             Debug.Log($"[Smoke6] refs: gm={gameManager != null} spawner={spawner != null} player={player.transform.position}");
         }
         else if (stage == 1 && now - stageTime > 1.0)
@@ -176,6 +218,10 @@ public static class PlayModeSmoke6
                 var actives = ActiveEnemies();
                 var reused = actives.FirstOrDefault(e => e != e1 && e != e2);
                 Debug.Log($"[Smoke6] respawn after {now - tHit:0.00}s: active={actives.Length} (expect 3) totalSpawned={spawner.TotalSpawned} (expect 4) samePoolInstance={reused == e0} (expect True) reused={reused?.name} reusedHp={reused?.Health.CurrentHealth} (expect 40) reusedState={reused?.State}");
+                Check(reused == e0, "補位敵人重用同一池物件");
+                if (enemyData != null)
+                    Check(reused != null && reused.Health != null && Mathf.Approximately(reused.Health.CurrentHealth, enemyData.maxHealth),
+                        $"敵人池重用後血量回 EnemyData.maxHealth ({reused?.Health.CurrentHealth} vs {enemyData.maxHealth})");
                 e0 = reused;
                 stage = 9; stageTime = now;
             }
@@ -209,6 +255,6 @@ public static class PlayModeSmoke6
         SessionState.SetBool(ArmedKey, false);
         EditorApplication.update -= Tick;
         EditorApplication.ExitPlaymode();
-        EditorApplication.Exit(0);
+        EditorApplication.Exit(failures > 0 ? 1 : 0);
     }
 }
